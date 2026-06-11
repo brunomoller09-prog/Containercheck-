@@ -1,0 +1,1043 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ContainerCheck — Conferência Profissional</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap');
+:root{--navy:#08111C;--panel:#0F1E2E;--card:#162333;--border:#1E3347;--cyan:#00C2CB;--cyan-dim:rgba(0,194,203,0.10);--cyan-glow:rgba(0,194,203,0.20);--text:#DDE8F0;--muted:#5E7D96;--ok:#22C55E;--warn:#F59E0B;--err:#EF4444;--r:10px;}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+html{scroll-behavior:smooth;}
+body{font-family:'Inter',sans-serif;background:var(--navy);color:var(--text);min-height:100vh;}
+#toast{position:fixed;bottom:28px;right:28px;z-index:9999;display:flex;flex-direction:column;gap:8px;}
+.toast-item{background:var(--card);border:1px solid var(--border);border-radius:8px;padding:12px 18px;font-size:13px;box-shadow:0 8px 32px rgba(0,0,0,.4);animation:toastIn .25s ease;display:flex;align-items:center;gap:10px;}
+.toast-item.ok{border-color:rgba(34,197,94,.4);}
+.toast-item.err{border-color:rgba(239,68,68,.4);}
+@keyframes toastIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+#screen-login{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;}
+.login-box{background:var(--panel);border:1px solid var(--border);border-radius:16px;padding:48px 40px;width:100%;max-width:400px;}
+.login-logo{text-align:center;margin-bottom:32px;}
+.login-logo .icon{font-size:40px;background:var(--cyan-dim);border:1.5px solid var(--cyan);border-radius:14px;width:64px;height:64px;display:inline-flex;align-items:center;justify-content:center;margin-bottom:12px;}
+.login-logo h1{font-size:22px;font-weight:700;letter-spacing:-.4px;}
+.login-logo p{font-size:13px;color:var(--muted);margin-top:4px;}
+.login-hint{font-size:11px;color:var(--muted);text-align:center;margin-top:16px;line-height:1.6;}
+#screen-app{display:none;min-height:100vh;}
+.sidebar{position:fixed;top:0;left:0;width:220px;height:100vh;background:var(--panel);border-right:1px solid var(--border);display:flex;flex-direction:column;z-index:100;}
+.sidebar-logo{padding:20px 20px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px;}
+.sidebar-logo .icon{font-size:20px;background:var(--cyan-dim);border:1px solid var(--cyan);border-radius:8px;width:34px;height:34px;display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+.sidebar-logo span{font-size:15px;font-weight:700;letter-spacing:-.3px;}
+nav{flex:1;padding:12px 10px;display:flex;flex-direction:column;gap:2px;}
+.nav-item{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:8px;font-size:13px;font-weight:500;color:var(--muted);cursor:pointer;transition:background .15s,color .15s;user-select:none;}
+.nav-item:hover{background:var(--card);color:var(--text);}
+.nav-item.active{background:var(--cyan-dim);color:var(--cyan);border:1px solid rgba(0,194,203,.2);}
+.nav-icon{font-size:16px;width:20px;text-align:center;}
+.nav-badge{margin-left:auto;background:var(--cyan);color:var(--navy);border-radius:99px;font-size:10px;font-weight:700;padding:1px 7px;min-width:18px;text-align:center;}
+.sidebar-footer{padding:14px 10px;border-top:1px solid var(--border);}
+.user-chip{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:8px;cursor:pointer;transition:background .15s;}
+.user-chip:hover{background:var(--card);}
+.avatar{width:28px;height:28px;border-radius:50%;background:var(--cyan-dim);border:1px solid var(--cyan);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:var(--cyan);flex-shrink:0;}
+.user-name{font-size:12px;font-weight:600;color:var(--text);}
+.user-role{font-size:10px;color:var(--muted);}
+.logout-btn{font-size:11px;color:var(--muted);margin-top:2px;padding:4px 10px;cursor:pointer;}
+.logout-btn:hover{color:var(--err);}
+.main{margin-left:220px;padding:32px 36px;min-height:100vh;}
+.page{display:none;}
+.page.active{display:block;}
+.page-header{margin-bottom:28px;}
+.page-header h2{font-size:20px;font-weight:700;letter-spacing:-.3px;}
+.page-header p{font-size:13px;color:var(--muted);margin-top:4px;}
+.hamburger{display:none;position:fixed;top:14px;left:14px;z-index:200;background:var(--panel);border:1px solid var(--border);border-radius:8px;width:38px;height:38px;align-items:center;justify-content:center;cursor:pointer;font-size:18px;}
+@media(max-width:760px){.sidebar{transform:translateX(-100%);transition:transform .25s;}.sidebar.open{transform:translateX(0);}.main{margin-left:0;padding:20px 16px;padding-top:64px;}.hamburger{display:flex;}.overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:99;}.overlay.show{display:block;}}
+.card{background:var(--card);border:1px solid var(--border);border-radius:var(--r);padding:24px 28px;}
+.card-title{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1.2px;color:var(--cyan);margin-bottom:18px;}
+.card+.card{margin-top:16px;}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+@media(max-width:540px){.form-grid{grid-template-columns:1fr;}}
+.field{display:flex;flex-direction:column;gap:6px;}
+.field.full{grid-column:span 2;}
+@media(max-width:540px){.field.full{grid-column:span 1;}}
+label{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.8px;color:var(--muted);}
+input,select,textarea{background:var(--navy);border:1px solid var(--border);border-radius:8px;color:var(--text);font-family:'Inter',sans-serif;font-size:14px;padding:10px 14px;outline:none;transition:border-color .2s,box-shadow .2s;width:100%;appearance:none;-webkit-appearance:none;}
+input:focus,select:focus,textarea:focus{border-color:var(--cyan);box-shadow:0 0 0 3px var(--cyan-glow);}
+input.invalid{border-color:var(--err)!important;box-shadow:0 0 0 3px rgba(239,68,68,.15)!important;}
+select option{background:var(--navy);}
+.select-wrap{position:relative;}
+.select-wrap::after{content:"&#9662;";position:absolute;right:12px;top:50%;transform:translateY(-50%);color:var(--muted);pointer-events:none;font-size:12px;}
+.prod-info{display:none;margin-top:4px;background:var(--cyan-dim);border:1px solid rgba(0,194,203,.25);border-radius:8px;padding:10px 14px;font-size:12px;color:var(--muted);line-height:1.6;}
+.prod-info b{color:var(--text);}
+.btn{display:inline-flex;align-items:center;gap:8px;border-radius:8px;font-family:'Inter',sans-serif;font-size:13px;font-weight:600;padding:10px 18px;cursor:pointer;border:none;transition:opacity .15s,transform .1s;}
+.btn:active{transform:scale(.98);}
+.btn-primary{background:var(--cyan);color:var(--navy);}
+.btn-primary:hover{opacity:.88;}
+.btn-ghost{background:transparent;border:1px solid var(--border);color:var(--muted);}
+.btn-ghost:hover{border-color:var(--cyan);color:var(--cyan);}
+.btn-danger{background:transparent;border:1px solid rgba(239,68,68,.3);color:var(--err);}
+.btn-danger:hover{background:rgba(239,68,68,.08);}
+.btn-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:20px;}
+.btn-full{width:100%;justify-content:center;}
+.status-banner{border-radius:var(--r);padding:16px 20px;display:flex;align-items:center;gap:14px;margin-bottom:18px;border:1px solid;}
+.status-banner.ok{background:rgba(34,197,94,.08);border-color:rgba(34,197,94,.3);}
+.status-banner.warn{background:rgba(245,158,11,.08);border-color:rgba(245,158,11,.3);}
+.status-banner.err{background:rgba(239,68,68,.08);border-color:rgba(239,68,68,.3);}
+.s-icon{font-size:26px;flex-shrink:0;}
+.s-title{font-size:15px;font-weight:700;}
+.s-sub{font-size:12px;color:var(--muted);margin-top:2px;}
+.status-banner.ok .s-title{color:var(--ok);}
+.status-banner.warn .s-title{color:var(--warn);}
+.status-banner.err .s-title{color:var(--err);}
+.metrics-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:16px;}
+@media(max-width:600px){.metrics-grid{grid-template-columns:1fr 1fr;}}
+.metric{background:var(--navy);border:1px solid var(--border);border-radius:var(--r);padding:14px 16px;}
+.metric.hl{border-color:var(--cyan);}
+.m-label{font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.9px;color:var(--muted);margin-bottom:4px;}
+.m-val{font-family:'JetBrains Mono',monospace;font-size:21px;font-weight:600;line-height:1;}
+.metric.hl .m-val{color:var(--cyan);}
+.m-unit{font-size:11px;color:var(--muted);margin-top:3px;}
+.limitante-badge{display:inline-flex;align-items:center;gap:5px;font-size:10px;font-weight:600;padding:2px 8px;border-radius:99px;margin-top:6px;}
+.limitante-badge.vol{background:rgba(0,194,203,.12);color:var(--cyan);border:1px solid rgba(0,194,203,.3);}
+.limitante-badge.pes{background:rgba(245,158,11,.12);color:var(--warn);border:1px solid rgba(245,158,11,.3);}
+.prog-wrap{margin-bottom:16px;}
+.prog-head{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-bottom:7px;}
+.prog-bar{height:7px;background:var(--border);border-radius:99px;overflow:hidden;}
+.prog-fill{height:100%;border-radius:99px;transition:width .8s cubic-bezier(.4,0,.2,1);}
+.prog-fill.ok{background:var(--ok);}
+.prog-fill.warn{background:var(--warn);}
+.prog-fill.err{background:var(--err);}
+table{width:100%;border-collapse:collapse;font-size:13px;}
+thead th{text-align:left;font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.9px;color:var(--muted);padding:8px 0;border-bottom:1px solid var(--border);}
+tbody td{padding:10px 0;border-bottom:1px solid rgba(30,51,71,.5);color:var(--text);}
+tbody td:last-child{font-family:'JetBrains Mono',monospace;font-size:12px;text-align:right;font-weight:600;}
+tbody tr:last-child td{border-bottom:none;}
+tbody tr:hover td{color:var(--cyan);}
+.history-list{display:flex;flex-direction:column;gap:10px;}
+.history-item{background:var(--card);border:1px solid var(--border);border-radius:var(--r);padding:16px 20px;display:flex;align-items:center;gap:16px;transition:border-color .15s;}
+.history-item:hover{border-color:var(--cyan);}
+.h-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0;}
+.h-dot.ok{background:var(--ok);}
+.h-dot.warn{background:var(--warn);}
+.h-dot.err{background:var(--err);}
+.h-info{flex:1;}
+.h-desc{font-size:13px;font-weight:600;}
+.h-meta{font-size:11px;color:var(--muted);margin-top:2px;}
+.h-badge{font-size:11px;font-family:'JetBrains Mono',monospace;font-weight:600;padding:3px 8px;border-radius:6px;}
+.h-badge.ok{background:rgba(34,197,94,.12);color:var(--ok);}
+.h-badge.warn{background:rgba(245,158,11,.12);color:var(--warn);}
+.h-badge.err{background:rgba(239,68,68,.12);color:var(--err);}
+.h-actions{display:flex;gap:6px;}
+.icon-btn{background:transparent;border:1px solid var(--border);border-radius:6px;width:30px;height:30px;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:14px;transition:border-color .15s;}
+.icon-btn:hover{border-color:var(--cyan);}
+.empty-state{text-align:center;padding:48px 24px;color:var(--muted);}
+.empty-state .e-icon{font-size:40px;margin-bottom:12px;}
+.empty-state p{font-size:14px;}
+.search-bar{position:relative;margin-bottom:16px;}
+.search-bar input{padding-left:38px;}
+.search-icon{position:absolute;left:12px;top:50%;transform:translateY(-50%);font-size:14px;pointer-events:none;}
+.prod-list{display:flex;flex-direction:column;gap:8px;}
+.prod-row{background:var(--card);border:1px solid var(--border);border-radius:8px;padding:12px 16px;display:flex;align-items:center;gap:12px;}
+.prod-cod{font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:600;color:var(--cyan);min-width:44px;}
+.prod-name{flex:1;font-size:13px;}
+.prod-forn{font-size:11px;color:var(--muted);}
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:500;align-items:center;justify-content:center;padding:16px;}
+.modal-overlay.show{display:flex;}
+.modal{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:28px;width:100%;max-width:520px;max-height:90vh;overflow-y:auto;}
+.modal-title{font-size:16px;font-weight:700;margin-bottom:20px;}
+.modal-footer{display:flex;gap:10px;justify-content:flex-end;margin-top:20px;}
+.alert{border-radius:8px;padding:10px 14px;font-size:12px;margin-top:12px;display:none;}
+.alert.err{background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.3);color:var(--err);}
+hr{border:none;border-top:1px solid var(--border);margin:20px 0;}
+/* PDF modal */
+#pdf-modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.8);z-index:600;align-items:center;justify-content:center;padding:16px;}
+#pdf-modal.show{display:flex;}
+.pdf-inner{background:var(--panel);border:1px solid var(--border);border-radius:14px;width:100%;max-width:700px;max-height:92vh;display:flex;flex-direction:column;}
+.pdf-header{padding:18px 24px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;flex-shrink:0;}
+.pdf-header h3{font-size:15px;font-weight:700;}
+.pdf-body{flex:1;overflow-y:auto;padding:0;}
+.pdf-footer{padding:16px 24px;border-top:1px solid var(--border);display:flex;gap:10px;justify-content:flex-end;flex-shrink:0;}
+/* PDF preview content */
+.pdf-preview-wrap{padding:24px;font-family:Arial,sans-serif;}
+.pdf-logo{font-size:20px;font-weight:800;color:var(--cyan);letter-spacing:-0.5px;}
+.pdf-co{font-size:11px;color:var(--muted);margin-top:2px;}
+.pdf-status{border-radius:8px;padding:12px 18px;text-align:center;margin:16px 0;border:1.5px solid;}
+.pdf-status.ok{background:rgba(34,197,94,.1);border-color:rgba(34,197,94,.4);}
+.pdf-status.warn{background:rgba(245,158,11,.1);border-color:rgba(245,158,11,.4);}
+.pdf-status.err{background:rgba(239,68,68,.1);border-color:rgba(239,68,68,.4);}
+.pdf-status-title{font-size:15px;font-weight:800;}
+.pdf-status.ok .pdf-status-title{color:var(--ok);}
+.pdf-status.warn .pdf-status-title{color:var(--warn);}
+.pdf-status.err .pdf-status-title{color:var(--err);}
+.pdf-metrics{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:16px;}
+.pdf-metric{background:var(--navy);border:1px solid var(--border);border-radius:8px;padding:12px;text-align:center;}
+.pdf-metric.hl{border-color:var(--cyan);}
+.pdf-m-label{font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:.9px;margin-bottom:4px;}
+.pdf-m-val{font-size:20px;font-weight:700;font-family:'JetBrains Mono',monospace;}
+.pdf-metric.hl .pdf-m-val{color:var(--cyan);}
+.pdf-m-unit{font-size:10px;color:var(--muted);margin-top:2px;}
+.pdf-section-title{font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--cyan);background:var(--card);padding:7px 10px;}
+.pdf-table{width:100%;border-collapse:collapse;font-size:12px;}
+.pdf-table td{padding:7px 10px;border-bottom:1px solid var(--border);}
+.pdf-table td:first-child{color:var(--muted);}
+.pdf-table td:last-child{text-align:right;font-weight:600;font-family:'JetBrains Mono',monospace;color:var(--text);}
+.pdf-wrap-table{background:var(--card);border:1px solid var(--border);border-radius:8px;overflow:hidden;margin-bottom:16px;}
+
+/* ── DASHBOARD ── */
+.dash-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:20px;}
+@media(max-width:900px){.dash-kpis{grid-template-columns:repeat(2,1fr);}}
+.kpi{background:var(--card);border:1px solid var(--border);border-radius:var(--r);padding:18px 20px;}
+.kpi.hl{border-color:var(--cyan);}
+.kpi-label{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--muted);margin-bottom:8px;}
+.kpi-val{font-family:'JetBrains Mono',monospace;font-size:28px;font-weight:700;line-height:1;color:var(--text);}
+.kpi.hl .kpi-val{color:var(--cyan);}
+.kpi-sub{font-size:11px;color:var(--muted);margin-top:5px;}
+.kpi-pill{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:600;margin-top:6px;padding:2px 8px;border-radius:99px;}
+.kpi-pill.ok {background:rgba(34,197,94,.12);color:var(--ok);}
+.kpi-pill.warn{background:rgba(245,158,11,.12);color:var(--warn);}
+.kpi-pill.err {background:rgba(239,68,68,.12);color:var(--err);}
+.dash-2col{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px;}
+@media(max-width:860px){.dash-2col{grid-template-columns:1fr;}}
+.donut-wrap{display:flex;align-items:center;justify-content:center;gap:24px;flex-wrap:wrap;padding:8px 0;}
+.donut-legend{display:flex;flex-direction:column;gap:10px;}
+.leg-item{display:flex;align-items:center;gap:8px;font-size:12px;}
+.leg-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0;}
+.leg-label{color:var(--muted);flex:1;}
+.leg-val{font-family:'JetBrains Mono',monospace;font-weight:700;font-size:13px;}
+.bars-wrap{display:flex;align-items:flex-end;gap:5px;height:140px;padding:4px 0;}
+.bar-col{display:flex;flex-direction:column;align-items:center;gap:3px;flex:1;min-width:0;}
+.bar-rect{width:100%;border-radius:4px 4px 0 0;transition:height .5s ease;min-height:2px;}
+.bar-rect.ok  {background:var(--ok);}
+.bar-rect.warn{background:var(--warn);}
+.bar-rect.err {background:var(--err);}
+.bar-pct{font-size:9px;font-weight:700;color:var(--muted);}
+.bar-lbl{font-size:8px;color:var(--muted);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;}
+.rank-list{display:flex;flex-direction:column;gap:10px;}
+.rank-item{display:flex;align-items:center;gap:10px;}
+.rank-n{font-size:11px;font-family:'JetBrains Mono',monospace;color:var(--muted);width:14px;text-align:right;flex-shrink:0;}
+.rank-name{font-size:12px;color:var(--text);flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.rank-bar-bg{width:80px;height:5px;background:var(--border);border-radius:99px;flex-shrink:0;overflow:hidden;}
+.rank-bar-fill{height:100%;background:var(--cyan);border-radius:99px;}
+.rank-val{font-size:11px;font-weight:700;font-family:'JetBrains Mono',monospace;color:var(--muted);min-width:18px;text-align:right;}
+.alerts-list{display:flex;flex-direction:column;gap:8px;}
+.alert-row{background:var(--navy);border-radius:8px;padding:10px 14px;display:flex;align-items:center;gap:10px;border-left:3px solid;}
+.alert-row.warn{border-color:var(--warn);}
+.alert-row.err {border-color:var(--err);}
+.alert-row-info{flex:1;}
+.alert-row-desc{font-size:12px;font-weight:600;}
+.alert-row-meta{font-size:11px;color:var(--muted);margin-top:1px;}
+.alert-row-badge{font-size:11px;font-family:'JetBrains Mono',monospace;font-weight:700;padding:2px 7px;border-radius:6px;}
+.alert-row.warn .alert-row-badge{background:rgba(245,158,11,.12);color:var(--warn);}
+.alert-row.err  .alert-row-badge{background:rgba(239,68,68,.12);color:var(--err);}
+.dash-empty{text-align:center;padding:40px 20px;color:var(--muted);}
+.dash-empty .e-icon{font-size:36px;margin-bottom:10px;}
+</style>
+</head>
+<body>
+<div id="toast"></div>
+<div class="hamburger" onclick="toggleSidebar()">&#9776;</div>
+<div class="overlay" id="overlay" onclick="toggleSidebar()"></div>
+
+<!-- LOGIN -->
+<div id="screen-login">
+  <div class="login-box">
+    <div class="login-logo">
+      <div class="icon">&#128230;</div>
+      <h1>ContainerCheck</h1>
+      <p>Sistema de Conferência Logística</p>
+    </div>
+    <div class="field" style="margin-bottom:12px">
+      <label>Usuário</label>
+      <input type="text" id="inp-user" placeholder="Digite seu usuário" onkeydown="if(event.key==='Enter')login()">
+    </div>
+    <div class="field" style="margin-bottom:20px">
+      <label>Senha</label>
+      <input type="password" id="inp-pass" placeholder="Digite sua senha" onkeydown="if(event.key==='Enter')login()">
+    </div>
+    <div id="login-err" class="alert err">Usuário ou senha incorretos.</div>
+    <button class="btn btn-primary btn-full" style="margin-top:8px" onclick="login()">Entrar</button>
+    <p class="login-hint">Acesso padrão: <b>admin</b> / <b>admin123</b><br>Altere na seção Configurações após entrar.</p>
+  </div>
+</div>
+
+<!-- APP -->
+<div id="screen-app">
+  <div class="sidebar" id="sidebar">
+    <div class="sidebar-logo">
+      <div class="icon">&#128230;</div>
+      <span>ContainerCheck</span>
+    </div>
+    <nav>
+      <div class="nav-item active" data-page="dashboard" onclick="goPage('dashboard')">
+        <span class="nav-icon">&#128202;</span> Dashboard
+      </div>
+      <div class="nav-item" data-page="conferencia" onclick="goPage('conferencia')">
+        <span class="nav-icon">&#128269;</span> Conferência
+      </div>
+      <div class="nav-item" data-page="historico" onclick="goPage('historico')">
+        <span class="nav-icon">&#128203;</span> Histórico
+        <span class="nav-badge" id="badge-hist" style="display:none">0</span>
+      </div>
+      <div class="nav-item" data-page="produtos" onclick="goPage('produtos')">
+        <span class="nav-icon">&#9881;</span> Produtos
+      </div>
+      <div class="nav-item" data-page="config" onclick="goPage('config')">
+        <span class="nav-icon">&#128295;</span> Configurações
+      </div>
+    </nav>
+    <div class="sidebar-footer">
+      <div class="user-chip">
+        <div class="avatar" id="avatar-initial">A</div>
+        <div>
+          <div class="user-name" id="sidebar-username">Admin</div>
+          <div class="user-role">Operador</div>
+        </div>
+      </div>
+      <div class="logout-btn" onclick="logout()">&#8617; Sair</div>
+    </div>
+  </div>
+
+  <div class="main">
+    <!-- DASHBOARD -->
+    <div class="page active" id="page-dashboard">
+      <div class="page-header">
+        <h2>Dashboard</h2>
+        <p id="dash-subtitle">Visão geral de todas as conferências</p>
+      </div>
+
+      <!-- KPIs -->
+      <div class="dash-kpis">
+        <div class="kpi hl">
+          <div class="kpi-label">Total de conferências</div>
+          <div class="kpi-val" id="d-total">0</div>
+          <div class="kpi-sub">registros salvos</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Taxa de cargas perfeitas</div>
+          <div class="kpi-val" id="d-taxa">—</div>
+          <div class="kpi-pill ok" id="d-taxa-pill">0 perfeitas</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Ocupação média</div>
+          <div class="kpi-val" id="d-ocu">—</div>
+          <div class="kpi-sub">do container</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Produtos distintos</div>
+          <div class="kpi-val" id="d-prods">0</div>
+          <div class="kpi-sub">já conferenciados</div>
+        </div>
+      </div>
+
+      <!-- Donut + Barras -->
+      <div class="dash-2col">
+        <div class="card">
+          <div class="card-title">Resultado geral</div>
+          <div class="donut-wrap">
+            <svg id="d-donut" width="110" height="110" viewBox="0 0 110 110" style="flex-shrink:0"></svg>
+            <div class="donut-legend" id="d-legend"></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title">Ocupação — últimas 10 conferências</div>
+          <div class="bars-wrap" id="d-bars"></div>
+        </div>
+      </div>
+
+      <!-- Rankings + Alertas -->
+      <div class="dash-2col">
+        <div class="card">
+          <div class="card-title">Produtos mais conferenciados</div>
+          <div class="rank-list" id="d-rank-prod"></div>
+        </div>
+        <div class="card">
+          <div class="card-title">&#9888; Cargas com problema</div>
+          <div class="alerts-list" id="d-alerts"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- CONFERÊNCIA -->
+    <div class="page" id="page-conferencia">
+      <div class="page-header">
+        <h2>Nova Conferência</h2>
+        <p>Verifique capacidade por volume e peso do container</p>
+      </div>
+      <div class="card">
+        <div class="card-title">Dados da conferência</div>
+        <div class="form-grid">
+          <div class="field">
+            <label>Produto</label>
+            <div class="select-wrap">
+              <select id="sel-produto" onchange="onProdutoChange()"></select>
+            </div>
+          </div>
+          <div class="field">
+            <label>Container</label>
+            <div class="select-wrap">
+              <select id="sel-container">
+                <option value="40HC">40HC — High Cube (76,0 m³ / 26t)</option>
+                <option value="40ST">40ST — Standard (67,3 m³ / 26t)</option>
+                <option value="40RHN">40RHN — Reefer (59,3 m³ / 24t)</option>
+                <option value="20ST">20ST — Standard 20' (33,1 m³ / 21,8t)</option>
+              </select>
+            </div>
+          </div>
+          <div class="field full">
+            <label>Quantidade recebida (unidades)</label>
+            <input type="number" id="inp-qtd" placeholder="Ex: 1440" min="1" oninput="this.classList.remove('invalid')">
+          </div>
+        </div>
+        <div class="prod-info" id="prod-info"></div>
+        <div class="btn-row">
+          <button class="btn btn-primary" onclick="calcular()">Gerar relatório</button>
+          <button class="btn btn-ghost" onclick="limparForm()">Limpar</button>
+        </div>
+      </div>
+
+      <div id="resultado" style="display:none;margin-top:16px;">
+        <div id="status-banner" class="status-banner">
+          <div class="s-icon" id="s-icon"></div>
+          <div>
+            <div class="s-title" id="s-title"></div>
+            <div class="s-sub" id="s-sub"></div>
+          </div>
+        </div>
+        <div class="metrics-grid">
+          <div class="metric hl">
+            <div class="m-label">Capacidade real</div>
+            <div class="m-val" id="m-cap"></div>
+            <div class="m-unit">caixas</div>
+            <div id="m-limitante"></div>
+          </div>
+          <div class="metric"><div class="m-label">Caixas recebidas</div><div class="m-val" id="m-rec"></div><div class="m-unit">caixas</div></div>
+          <div class="metric"><div class="m-label">Ocupação</div><div class="m-val" id="m-ocu"></div><div class="m-unit">do container</div></div>
+        </div>
+        <div class="card">
+          <div class="prog-wrap">
+            <div class="prog-head"><span>Ocupação do container</span><span id="prog-label"></span></div>
+            <div class="prog-bar"><div class="prog-fill" id="prog-fill" style="width:0%"></div></div>
+          </div>
+          <hr>
+          <div class="card-title">Detalhamento técnico</div>
+          <table><thead><tr><th>Item</th><th style="text-align:right">Valor</th></tr></thead><tbody id="tbl-detalhe"></tbody></table>
+          <div class="alert err" id="alert-peso">Peso total ultrapassa o limite máximo do container!</div>
+          <div class="btn-row">
+            <button class="btn btn-primary" onclick="abrirPDFModal()">&#128196; Exportar relatório</button>
+            <button class="btn btn-ghost" onclick="limparResultado()">&#8617; Nova conferência</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- HISTÓRICO -->
+    <div class="page" id="page-historico">
+      <div class="page-header">
+        <h2>Histórico de Conferências</h2>
+        <p>Registros salvos automaticamente após cada conferência</p>
+      </div>
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
+          <div class="card-title" style="margin-bottom:0">Registros <span id="hist-count" style="color:var(--muted);font-weight:400;text-transform:none;letter-spacing:0;font-size:12px"></span></div>
+          <button class="btn btn-danger" onclick="limparHistorico()">Limpar tudo</button>
+        </div>
+        <div class="search-bar">
+          <span class="search-icon">&#128269;</span>
+          <input type="text" id="hist-search" placeholder="Filtrar por produto, código ou container..." oninput="renderHistorico()">
+        </div>
+        <div id="hist-list"></div>
+      </div>
+    </div>
+
+    <!-- PRODUTOS -->
+    <div class="page" id="page-produtos">
+      <div class="page-header">
+        <h2>Gerenciar Produtos</h2>
+        <p>Adicione, edite ou remova produtos do sistema</p>
+      </div>
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
+          <div class="card-title" style="margin-bottom:0">Catálogo</div>
+          <button class="btn btn-primary" onclick="abrirModalProduto()">+ Novo produto</button>
+        </div>
+        <div class="search-bar">
+          <span class="search-icon">&#128269;</span>
+          <input type="text" id="prod-search" placeholder="Buscar por código, descrição ou fornecedor..." oninput="renderProdutos()">
+        </div>
+        <div id="prod-list" class="prod-list"></div>
+      </div>
+    </div>
+
+    <!-- CONFIGURAÇÕES -->
+    <div class="page" id="page-config">
+      <div class="page-header">
+        <h2>Configurações</h2>
+        <p>Personalize o sistema</p>
+      </div>
+      <div class="card">
+        <div class="card-title">Alterar senha</div>
+        <div class="form-grid">
+          <div class="field"><label>Senha atual</label><input type="password" id="cfg-old" placeholder="Senha atual"></div>
+          <div class="field"><label>Nova senha</label><input type="password" id="cfg-new" placeholder="Nova senha"></div>
+          <div class="field"><label>Confirmar nova senha</label><input type="password" id="cfg-conf" placeholder="Repita a nova senha"></div>
+        </div>
+        <div class="btn-row"><button class="btn btn-primary" onclick="alterarSenha()">Salvar senha</button></div>
+      </div>
+      <div class="card">
+        <div class="card-title">Nome da empresa</div>
+        <div class="field"><label>Nome exibido nos relatórios</label><input type="text" id="cfg-empresa" placeholder="Ex: Transportes Silva Ltda."></div>
+        <div class="btn-row"><button class="btn btn-primary" onclick="salvarEmpresa()">Salvar</button></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL PRODUTO -->
+<div class="modal-overlay" id="modal-produto">
+  <div class="modal">
+    <div class="modal-title" id="modal-titulo">Novo Produto</div>
+    <div class="form-grid">
+      <div class="field"><label>Código</label><input type="text" id="m-cod" placeholder="Ex: 1234" maxlength="10"></div>
+      <div class="field"><label>Fornecedor</label><input type="text" id="m-forn" placeholder="Ex: TECHXIN"></div>
+      <div class="field full"><label>Descrição</label><input type="text" id="m-desc" placeholder="Descrição do produto"></div>
+      <div class="field"><label>Comprimento (m)</label><input type="number" id="m-comp" placeholder="0.55" step="0.001"></div>
+      <div class="field"><label>Largura (m)</label><input type="number" id="m-larg" placeholder="0.34" step="0.001"></div>
+      <div class="field"><label>Altura (m)</label><input type="number" id="m-alt" placeholder="0.25" step="0.001"></div>
+      <div class="field"><label>Peso da caixa (kg)</label><input type="number" id="m-peso" placeholder="19.13" step="0.01"></div>
+      <div class="field"><label>Qtd por caixa (un)</label><input type="number" id="m-qtd" placeholder="30" min="1"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="fecharModal()">Cancelar</button>
+      <button class="btn btn-primary" onclick="salvarProduto()">Salvar produto</button>
+    </div>
+  </div>
+</div>
+
+<!-- PDF MODAL -->
+<div id="pdf-modal">
+  <div class="pdf-inner">
+    <div class="pdf-header">
+      <h3>&#128196; Relatório de Conferência</h3>
+      <button class="btn btn-ghost" style="padding:6px 14px" onclick="fecharPDFModal()">&#10005; Fechar</button>
+    </div>
+    <div class="pdf-body" id="pdf-body"></div>
+    <div class="pdf-footer">
+      <button class="btn btn-ghost" onclick="fecharPDFModal()">Cancelar</button>
+      <button class="btn btn-primary" onclick="downloadRelatorio()">&#8659; Baixar (.html)</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const PRODUTOS_DEFAULT = {
+  "2218":{"descricao":"MOTOR INDUCAO ASSINCRONO C.A 1F 250W 7540A","fornecedor":"TECHXIN","comprimento":0.638,"largura":0.372,"altura":0.12,"peso_caixa":21.03,"qtd_por_caixa":12},
+  "4898":{"descricao":"MOTOR INDUCAO ASSINC 50W 220V","fornecedor":"TECHXIN","comprimento":0.512,"largura":0.26,"altura":0.193,"peso_caixa":13.94,"qtd_por_caixa":20},
+  "4343":{"descricao":"MOTOR UNIVERSAL 250W 220V","fornecedor":"ZIXIN","comprimento":0.56,"largura":0.345,"altura":0.26,"peso_caixa":18.83,"qtd_por_caixa":30},
+  "4342":{"descricao":"MOTOR UNIVERSAL 250W 127V","fornecedor":"WINDTECH","comprimento":0.55,"largura":0.34,"altura":0.25,"peso_caixa":19.13,"qtd_por_caixa":30},
+  "3182":{"descricao":"FACA SERRILHADA 4 LAM","fornecedor":"BEISHUN","comprimento":0.45,"largura":0.32,"altura":0.37,"peso_caixa":14.86,"qtd_por_caixa":720},
+  "4899":{"descricao":"MOTOR INDUCAO ASSIN 160W 127V","fornecedor":"SE CHINA","comprimento":0.515,"largura":0.278,"altura":0.192,"peso_caixa":21.8,"qtd_por_caixa":16},
+  "4900":{"descricao":"MOTOR INDUCAO ASSIN 160W 220V","fornecedor":"DONGSHANG","comprimento":0.47,"largura":0.295,"altura":0.20,"peso_caixa":22.37,"qtd_por_caixa":16},
+  "4871":{"descricao":"MOTOR INDUCAO 365W 127V","fornecedor":"TECHXIN","comprimento":0.58,"largura":0.337,"altura":0.155,"peso_caixa":21.16,"qtd_por_caixa":10},
+  "4650":{"descricao":"MOTOR INDUCAO MONOF 100W 220V","fornecedor":"TECHXIN","comprimento":0.593,"largura":0.29,"altura":0.205,"peso_caixa":24.86,"qtd_por_caixa":20},
+  "3614":{"descricao":"CHAVE ROTATIVA 3 VELOCIDADES","fornecedor":"TOWER","comprimento":0.50,"largura":0.25,"altura":0.19,"peso_caixa":9.8,"qtd_por_caixa":1000},
+  "4877":{"descricao":"MOTOR UNIVERSAL 750W 127V","fornecedor":"DONG GUAN","comprimento":0.57,"largura":0.31,"altura":0.21,"peso_caixa":17.5,"qtd_por_caixa":16},
+  "4159":{"descricao":"BATEDOR ACO MASSAS","fornecedor":"XIAOLIN","comprimento":0.655,"largura":0.44,"altura":0.345,"peso_caixa":15,"qtd_por_caixa":96},
+  "5236":{"descricao":"MOTOR UNIVERSAL 7623+A 900W 220V","fornecedor":"DONG GUAN","comprimento":0.51,"largura":0.37,"altura":0.28,"peso_caixa":16.2,"qtd_por_caixa":12},
+  "4878":{"descricao":"MOTOR UNIVERSAL 750W 220V","fornecedor":"DONG GUAN","comprimento":0.57,"largura":0.31,"altura":0.21,"peso_caixa":17.5,"qtd_por_caixa":16}
+};
+
+const CONTAINERS = {
+  "40HC":  {comprimento:12.03,largura:2.35,altura:2.69,peso_max:26000},
+  "40ST":  {comprimento:12.03,largura:2.35,altura:2.39,peso_max:26000},
+  "40RHN": {comprimento:11.58,largura:2.29,altura:2.55,peso_max:24000},
+  "20ST":  {comprimento:5.90, largura:2.35,altura:2.39,peso_max:21800}
+};
+
+// ── STORAGE: window.storage (artifacts) > localStorage > in-memory ──
+let _mem = {
+  cc_produtos: null,
+  cc_historico: [],
+  cc_users: {admin:{pass:'admin123',nome:'Admin'}},
+  cc_empresa: 'Sua Empresa Ltda.'
+};
+
+async function sGet(k, def) {
+  try { if(window.storage){const r=await window.storage.get(k);if(r&&r.value!==undefined)return JSON.parse(r.value);} } catch(e){}
+  try { const v=localStorage.getItem(k);if(v)return JSON.parse(v); } catch(e){}
+  const mv=_mem[k]; return (mv!==null&&mv!==undefined)?mv:def;
+}
+async function sSet(k,v) {
+  _mem[k]=v;
+  try { if(window.storage){await window.storage.set(k,JSON.stringify(v));return;} } catch(e){}
+  try { localStorage.setItem(k,JSON.stringify(v)); } catch(e){}
+}
+
+function getProdutos(){ return _mem.cc_produtos||PRODUTOS_DEFAULT; }
+function setProdutos(p){ _mem.cc_produtos=p; sSet('cc_produtos',p); }
+function getHistorico(){ return _mem.cc_historico||[]; }
+function setHistorico(h){ _mem.cc_historico=h; sSet('cc_historico',h); }
+function getUsers(){ return _mem.cc_users||{admin:{pass:'admin123',nome:'Admin'}}; }
+function setUsers(u){ _mem.cc_users=u; sSet('cc_users',u); }
+function getEmpresa(){ return _mem.cc_empresa||'Sua Empresa Ltda.'; }
+function setEmpresa(e){ _mem.cc_empresa=e; sSet('cc_empresa',e); }
+
+async function initStorage() {
+  _mem.cc_produtos  = await sGet('cc_produtos', PRODUTOS_DEFAULT);
+  _mem.cc_historico = await sGet('cc_historico', []);
+  _mem.cc_users     = await sGet('cc_users', {admin:{pass:'admin123',nome:'Admin'}});
+  _mem.cc_empresa   = await sGet('cc_empresa', 'Sua Empresa Ltda.');
+}
+
+let currentUser=null, editCodigo=null, lastResult=null;
+
+// ── TOAST ──
+function toast(msg,type='ok'){
+  const el=document.createElement('div');
+  el.className='toast-item '+type;
+  el.innerHTML=(type==='ok'?'&#10003;':'&#10007;')+' '+msg;
+  document.getElementById('toast').appendChild(el);
+  setTimeout(()=>el.remove(),3500);
+}
+
+// ── LOGIN ──
+function login(){
+  const u=document.getElementById('inp-user').value.trim();
+  const p=document.getElementById('inp-pass').value;
+  const users=getUsers();
+  const err=document.getElementById('login-err');
+  if(users[u]&&users[u].pass===p){
+    err.style.display='none'; currentUser=u;
+    document.getElementById('screen-login').style.display='none';
+    document.getElementById('screen-app').style.display='block';
+    document.getElementById('sidebar-username').textContent=users[u].nome||u;
+    document.getElementById('avatar-initial').textContent=(users[u].nome||u)[0].toUpperCase();
+    document.getElementById('cfg-empresa').value=getEmpresa();
+    initConferencia(); renderHistorico(); renderProdutos(); renderDashboard();
+  } else { err.style.display='block'; }
+}
+function logout(){
+  currentUser=null;
+  document.getElementById('screen-app').style.display='none';
+  document.getElementById('screen-login').style.display='flex';
+  document.getElementById('inp-pass').value='';
+}
+
+// ── NAVEGAÇÃO ──
+function goPage(id){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  document.getElementById('page-'+id).classList.add('active');
+  document.querySelector('[data-page="'+id+'"]').classList.add('active');
+  if(id==='dashboard') renderDashboard();
+  if(id==='historico') renderHistorico();
+  if(id==='produtos') renderProdutos();
+  closeSidebar();
+}
+function toggleSidebar(){ document.getElementById('sidebar').classList.toggle('open'); document.getElementById('overlay').classList.toggle('show'); }
+function closeSidebar(){ document.getElementById('sidebar').classList.remove('open'); document.getElementById('overlay').classList.remove('show'); }
+
+// ── CONFERÊNCIA ──
+function initConferencia(){
+  const sel=document.getElementById('sel-produto');
+  sel.innerHTML='<option value="">— Selecione o produto —</option>';
+  Object.entries(getProdutos()).sort((a,b)=>a[1].descricao.localeCompare(b[1].descricao)).forEach(([cod,p])=>{
+    const o=document.createElement('option'); o.value=cod; o.textContent='['+cod+'] '+p.descricao; sel.appendChild(o);
+  });
+}
+
+function onProdutoChange(){
+  const cod=document.getElementById('sel-produto').value;
+  const info=document.getElementById('prod-info');
+  if(!cod){info.style.display='none';return;}
+  const p=getProdutos()[cod];
+  const vol=(p.comprimento*p.largura*p.altura).toFixed(3);
+  info.innerHTML='<b>'+p.descricao+'</b> — '+p.fornecedor+' &nbsp;|&nbsp; Caixa: '+p.comprimento+'×'+p.largura+'×'+p.altura+' m ('+vol+' m³) &nbsp;|&nbsp; Peso: '+p.peso_caixa+' kg &nbsp;|&nbsp; '+p.qtd_por_caixa+' un/cx';
+  info.style.display='block';
+}
+
+function calcular(){
+  const cod=document.getElementById('sel-produto').value;
+  const tipo=document.getElementById('sel-container').value;
+  const qtdEl=document.getElementById('inp-qtd');
+  const qtd=parseInt(qtdEl.value);
+  if(!cod){toast('Selecione um produto.','err');return;}
+  if(!qtd||qtd<1){qtdEl.classList.add('invalid');toast('Informe a quantidade recebida.','err');return;}
+
+  const p=getProdutos()[cod], c=CONTAINERS[tipo];
+  const vol_c=+(c.comprimento*c.largura*c.altura).toFixed(2);
+  const vol_b=+(p.comprimento*p.largura*p.altura).toFixed(4);
+  const cap_vol=Math.floor((vol_c/vol_b)*0.85);
+  const cap_pes=Math.floor(c.peso_max/p.peso_caixa);
+  const cap_real=Math.min(cap_vol,cap_pes);
+  const limitante=cap_vol<=cap_pes?'volume':'peso';
+  const caixas=Math.floor(qtd/p.qtd_por_caixa);
+  const peso_total=+(caixas*p.peso_caixa).toFixed(2);
+  const ocu=(caixas/cap_real)*100;
+  const pct=ocu.toFixed(1)+'%';
+
+  document.getElementById('m-cap').textContent=cap_real.toLocaleString('pt-BR');
+  document.getElementById('m-rec').textContent=caixas.toLocaleString('pt-BR');
+  document.getElementById('m-ocu').textContent=pct;
+  document.getElementById('m-limitante').innerHTML=limitante==='volume'
+    ?'<span class="limitante-badge vol">&#128208; por volume</span>'
+    :'<span class="limitante-badge pes">&#9878; por peso</span>';
+
+  const fill=document.getElementById('prog-fill');
+  fill.style.width=Math.min(ocu,100)+'%';
+  fill.className='prog-fill '+(ocu>100?'err':ocu>=90?'warn':'ok');
+  document.getElementById('prog-label').textContent=pct;
+
+  const banner=document.getElementById('status-banner'); banner.className='status-banner';
+  let statusKey;
+  if(caixas===cap_real){
+    banner.classList.add('ok');statusKey='ok';
+    document.getElementById('s-icon').textContent='✅';
+    document.getElementById('s-title').textContent='Carga perfeita — 100% da capacidade';
+    document.getElementById('s-sub').textContent=caixas+' cx recebidas | '+qtd.toLocaleString('pt-BR')+' unidades';
+  } else if(caixas<cap_real){
+    const fc=cap_real-caixas, fu=fc*p.qtd_por_caixa;
+    banner.classList.add('warn');statusKey='warn';
+    document.getElementById('s-icon').textContent='⚠️';
+    document.getElementById('s-title').textContent='Carga incompleta — faltam '+fc+' cx ('+fu.toLocaleString('pt-BR')+' un)';
+    document.getElementById('s-sub').textContent=caixas+' cx de '+cap_real+' esperadas';
+  } else {
+    const sc=caixas-cap_real, su=sc*p.qtd_por_caixa;
+    banner.classList.add('err');statusKey='err';
+    document.getElementById('s-icon').textContent='❌';
+    document.getElementById('s-title').textContent='Excesso de carga — '+sc+' cx a mais ('+su.toLocaleString('pt-BR')+' un)';
+    document.getElementById('s-sub').textContent='Container suporta no máximo '+cap_real+' cx';
+  }
+
+  const tb=document.getElementById('tbl-detalhe'); tb.innerHTML='';
+  [['Produto',p.descricao],['Fornecedor',p.fornecedor],['Container',tipo],
+   ['Volume container',vol_c+' m³'],['Volume caixa',vol_b.toFixed(3)+' m³'],
+   ['Capacidade por volume',cap_vol+' cx'],['Capacidade por peso',cap_pes+' cx'],
+   ['Capacidade real ('+limitante+')',cap_real+' cx'],
+   ['Caixas recebidas',caixas+' cx'],['Unidades recebidas',qtd.toLocaleString('pt-BR')+' un'],
+   ['Peso total da carga',peso_total+' kg'],['Peso máximo container',c.peso_max.toLocaleString('pt-BR')+' kg']
+  ].forEach(([l,v])=>{ const tr=document.createElement('tr');tr.innerHTML='<td>'+l+'</td><td>'+v+'</td>';tb.appendChild(tr); });
+
+  document.getElementById('alert-peso').style.display=peso_total>c.peso_max?'block':'none';
+
+  const h=getHistorico();
+  lastResult={id:Date.now(),data:new Date().toLocaleString('pt-BR'),usuario:currentUser,
+    produto:p.descricao,codigo:cod,fornecedor:p.fornecedor,container:tipo,
+    qtd_recebida:qtd,caixas_recebidas:caixas,cap_real,ocu:ocu.toFixed(1),statusKey,limitante,
+    peso_total,peso_max:c.peso_max,vol_c,vol_b:vol_b.toFixed(3),cap_vol,cap_pes};
+  h.unshift(lastResult); setHistorico(h.slice(0,200));
+  atualizarBadgeHist(); renderDashboard();
+
+  document.getElementById('resultado').style.display='block';
+  document.getElementById('resultado').scrollIntoView({behavior:'smooth',block:'start'});
+  toast('Relatório gerado e salvo.');
+}
+
+function atualizarBadgeHist(){
+  const n=getHistorico().length;
+  const b=document.getElementById('badge-hist');
+  b.textContent=n; b.style.display=n>0?'inline':'none';
+}
+
+function limparForm(){
+  document.getElementById('sel-produto').value='';
+  document.getElementById('inp-qtd').value='';
+  document.getElementById('inp-qtd').classList.remove('invalid');
+  document.getElementById('prod-info').style.display='none';
+  limparResultado();
+}
+function limparResultado(){
+  document.getElementById('resultado').style.display='none';
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+// ── PDF / RELATÓRIO ──
+function buildRelatHTML(r){
+  const empresa=getEmpresa();
+  const cores={ok:'#22C55E',warn:'#F59E0B',err:'#EF4444'};
+  const labels={ok:'CARGA PERFEITA',warn:'CARGA INCOMPLETA',err:'EXCESSO DE CARGA'};
+  const icons={ok:'&#10003;',warn:'&#9888;',err:'&#10007;'};
+  const cor=cores[r.statusKey];
+  const row=(l,v)=>'<tr><td style="padding:7px 10px;color:#8ca6bc;font-size:12px;border-bottom:1px solid #1E3347">'+l+'</td><td style="padding:7px 10px;text-align:right;font-weight:600;font-size:12px;border-bottom:1px solid #1E3347;font-family:monospace;color:#DDE8F0">'+v+'</td></tr>';
+  const sec=(title,rows)=>'<tr><td colspan="2" style="background:#162333;padding:8px 10px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:#00C2CB">'+title+'</td></tr>'+rows.map(x=>row(x[0],x[1])).join('');
+  return '<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><title>Conferência '+r.codigo+'</title></head><body style="font-family:Arial,sans-serif;background:#08111C;color:#DDE8F0;margin:0;padding:32px 24px">'
+    +'<div style="max-width:680px;margin:0 auto">'
+    +'<div style="background:#0F1E2E;border:1px solid #1E3347;border-radius:12px;padding:24px 28px;margin-bottom:20px;display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px">'
+    +'<div><div style="font-size:20px;font-weight:800;color:#00C2CB">&#128230; ContainerCheck</div><div style="font-size:11px;color:#5E7D96;margin-top:2px">Sistema de Conferência Logística</div><div style="font-size:13px;font-weight:600;margin-top:6px">'+empresa+'</div></div>'
+    +'<div style="text-align:right;font-size:11px;color:#5E7D96;line-height:1.8"><div>Emitido em: <b style="color:#DDE8F0">'+r.data+'</b></div><div>Operador: <b style="color:#DDE8F0">'+r.usuario+'</b></div><div>Código: <b style="color:#00C2CB;font-family:monospace">'+r.codigo+'</b></div></div>'
+    +'</div>'
+    +'<div style="background:'+cor+'18;border:1.5px solid '+cor+'66;border-radius:10px;padding:14px 20px;text-align:center;margin-bottom:20px">'
+    +'<div style="font-size:16px;font-weight:800;color:'+cor+'">'+icons[r.statusKey]+' '+labels[r.statusKey]+'</div>'
+    +'<div style="font-size:12px;color:#8ca6bc;margin-top:4px">'+r.caixas_recebidas+' cx recebidas — '+r.ocu+'% de ocupação</div></div>'
+    +'<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:20px">'
+    +'<div style="background:#0F1E2E;border:2px solid #00C2CB;border-radius:8px;padding:14px;text-align:center"><div style="font-size:9px;color:#5E7D96;text-transform:uppercase;letter-spacing:.9px;margin-bottom:4px">Cap. Real</div><div style="font-size:22px;font-weight:700;color:#00C2CB;font-family:monospace">'+r.cap_real+'</div><div style="font-size:10px;color:#5E7D96">caixas</div></div>'
+    +'<div style="background:#0F1E2E;border:1px solid #1E3347;border-radius:8px;padding:14px;text-align:center"><div style="font-size:9px;color:#5E7D96;text-transform:uppercase;letter-spacing:.9px;margin-bottom:4px">Recebido</div><div style="font-size:22px;font-weight:700;color:#DDE8F0;font-family:monospace">'+r.caixas_recebidas+'</div><div style="font-size:10px;color:#5E7D96">caixas</div></div>'
+    +'<div style="background:#0F1E2E;border:1px solid #1E3347;border-radius:8px;padding:14px;text-align:center"><div style="font-size:9px;color:#5E7D96;text-transform:uppercase;letter-spacing:.9px;margin-bottom:4px">Ocupação</div><div style="font-size:22px;font-weight:700;color:'+cor+';font-family:monospace">'+r.ocu+'%</div><div style="font-size:10px;color:#5E7D96">do container</div></div>'
+    +'</div>'
+    +'<div style="background:#0F1E2E;border:1px solid #1E3347;border-radius:8px;overflow:hidden;margin-bottom:20px"><table style="width:100%;border-collapse:collapse">'
+    +sec('Identificação',[['Produto',r.produto],['Fornecedor',r.fornecedor],['Container',r.container]])
+    +sec('Volumes e Capacidades',[['Volume do container',r.vol_c+' m³'],['Volume da caixa',r.vol_b+' m³'],['Capacidade por volume',r.cap_vol+' cx'],['Capacidade por peso',r.cap_pes+' cx'],['Capacidade real ('+r.limitante+')',r.cap_real+' cx']])
+    +sec('Carga Recebida',[['Unidades recebidas',parseInt(r.qtd_recebida).toLocaleString('pt-BR')+' un'],['Caixas recebidas',r.caixas_recebidas+' cx'],['Ocupação',r.ocu+'%'],['Peso total da carga',r.peso_total+' kg'],['Peso máximo container',parseFloat(r.peso_max).toLocaleString('pt-BR')+' kg']])
+    +'</table></div>'
+    +'<div style="text-align:center;font-size:10px;color:#5E7D96;border-top:1px solid #1E3347;padding-top:14px">ContainerCheck — Documento gerado automaticamente</div>'
+    +'<div style="text-align:center;margin-top:20px"><button onclick="window.print()" style="background:#00C2CB;color:#08111C;border:none;border-radius:8px;padding:12px 28px;font-size:14px;font-weight:700;cursor:pointer">&#128438; Imprimir / Salvar como PDF</button></div>'
+    +'</div></body></html>';
+}
+
+function renderPDFPreview(r){
+  const empresa=getEmpresa();
+  const cores={ok:'#22C55E',warn:'#F59E0B',err:'#EF4444'};
+  const labels={ok:'CARGA PERFEITA',warn:'CARGA INCOMPLETA',err:'EXCESSO DE CARGA'};
+  const cor=cores[r.statusKey];
+  const el=document.getElementById('pdf-body');
+  el.innerHTML='<div class="pdf-preview-wrap">'
+    +'<div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:10px;margin-bottom:16px">'
+    +'<div><div class="pdf-logo">&#128230; ContainerCheck</div><div class="pdf-co">'+empresa+'</div></div>'
+    +'<div style="text-align:right;font-size:11px;color:var(--muted);line-height:1.8"><div>'+r.data+'</div><div>Operador: '+r.usuario+'</div><div style="color:var(--cyan);font-family:monospace">'+r.codigo+'</div></div>'
+    +'</div>'
+    +'<div class="pdf-status '+r.statusKey+'" style="border-color:'+cor+'66"><div class="pdf-status-title">'+labels[r.statusKey]+'</div><div style="font-size:12px;color:var(--muted);margin-top:4px">'+r.caixas_recebidas+' cx — '+r.ocu+'% de ocupação · Limitante: '+r.limitante+'</div></div>'
+    +'<div class="pdf-metrics">'
+    +'<div class="pdf-metric hl"><div class="pdf-m-label">Cap. Real</div><div class="pdf-m-val">'+r.cap_real+'</div><div class="pdf-m-unit">caixas</div></div>'
+    +'<div class="pdf-metric"><div class="pdf-m-label">Recebido</div><div class="pdf-m-val">'+r.caixas_recebidas+'</div><div class="pdf-m-unit">caixas</div></div>'
+    +'<div class="pdf-metric"><div class="pdf-m-label">Ocupação</div><div class="pdf-m-val" style="color:'+cor+'">'+r.ocu+'%</div><div class="pdf-m-unit">do container</div></div>'
+    +'</div>'
+    +'<div class="pdf-wrap-table">'
+    +pdfSection('Identificação',[['Produto',r.produto],['Fornecedor',r.fornecedor],['Container',r.container]])
+    +pdfSection('Volumes',[['Vol. container',r.vol_c+' m³'],['Vol. caixa',r.vol_b+' m³'],['Cap. volume',r.cap_vol+' cx'],['Cap. peso',r.cap_pes+' cx'],['Cap. real ('+r.limitante+')',r.cap_real+' cx']])
+    +pdfSection('Carga',[['Unidades',parseInt(r.qtd_recebida).toLocaleString('pt-BR')+' un'],['Caixas',r.caixas_recebidas+' cx'],['Peso total',r.peso_total+' kg'],['Peso máx.',parseFloat(r.peso_max).toLocaleString('pt-BR')+' kg']])
+    +'</div>'
+    +'<div style="font-size:10px;color:var(--muted);text-align:center;margin-top:12px">Clique em "Baixar" para obter o arquivo. Abra-o no navegador e use Ctrl+P para salvar como PDF.</div>'
+    +'</div>';
+}
+
+function pdfSection(title,rows){
+  return '<div class="pdf-section-title">'+title.toUpperCase()+'</div>'
+    +'<table class="pdf-table">'+rows.map(([l,v])=>'<tr><td>'+l+'</td><td>'+v+'</td></tr>').join('')+'</table>';
+}
+
+function abrirPDFModal(result){
+  const r=result||lastResult;
+  if(!r){toast('Nenhum resultado para exportar.','err');return;}
+  lastResult=r;
+  renderPDFPreview(r);
+  document.getElementById('pdf-modal').classList.add('show');
+}
+function fecharPDFModal(){ document.getElementById('pdf-modal').classList.remove('show'); }
+
+function downloadRelatorio(){
+  if(!lastResult){toast('Sem dados.','err');return;}
+  const html=buildRelatHTML(lastResult);
+  const blob=new Blob([html],{type:'text/html;charset=utf-8'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');
+  a.href=url; a.download='conferencia_'+lastResult.codigo+'_'+lastResult.id+'.html';
+  a.style.display='none'; document.body.appendChild(a); a.click();
+  setTimeout(()=>{ URL.revokeObjectURL(url); a.remove(); },1000);
+  toast('Baixado! Abra no navegador e use Ctrl+P para salvar como PDF.');
+  fecharPDFModal();
+}
+
+// ══════════════════════
+// DASHBOARD
+// ══════════════════════
+function renderDashboard(){
+  const h=getHistorico();
+  const total=h.length;
+  const okN=h.filter(r=>r.statusKey==='ok').length;
+  const warnN=h.filter(r=>r.statusKey==='warn').length;
+  const errN=h.filter(r=>r.statusKey==='err').length;
+  const taxa=total?Math.round(okN/total*100):0;
+  const ocuMedia=total?(h.reduce((s,r)=>s+parseFloat(r.ocu||0),0)/total).toFixed(1):'—';
+  const prodsDistintos=new Set(h.map(r=>r.codigo)).size;
+
+  document.getElementById('d-total').textContent=total;
+  document.getElementById('d-taxa').textContent=total?taxa+'%':'—';
+  const pill=document.getElementById('d-taxa-pill');
+  pill.textContent=okN+' carga'+(okN!==1?'s':'')+' perfeita'+(okN!==1?'s':'');
+  pill.className='kpi-pill '+(taxa>=80?'ok':taxa>=50?'warn':'err');
+  document.getElementById('d-ocu').textContent=total?ocuMedia+'%':'—';
+  document.getElementById('d-prods').textContent=prodsDistintos;
+
+  // Donut
+  const svg=document.getElementById('d-donut');
+  const leg=document.getElementById('d-legend');
+  svg.innerHTML=''; leg.innerHTML='';
+  const donutData=[
+    {label:'Perfeitas',val:okN,color:'#22C55E'},
+    {label:'Incompletas',val:warnN,color:'#F59E0B'},
+    {label:'Excessos',val:errN,color:'#EF4444'}
+  ];
+  if(!total){
+    svg.innerHTML='<circle cx="55" cy="55" r="38" fill="none" stroke="#1E3347" stroke-width="14"/><text x="55" y="61" text-anchor="middle" fill="#5E7D96" font-size="10" font-family="Inter,sans-serif">Sem dados</text>';
+  } else {
+    const circ=2*Math.PI*38; let off=0;
+    donutData.forEach(d=>{
+      if(!d.val) return;
+      const pct=d.val/total, dash=pct*circ;
+      const c=document.createElementNS('http://www.w3.org/2000/svg','circle');
+      c.setAttribute('cx',55);c.setAttribute('cy',55);c.setAttribute('r',38);
+      c.setAttribute('fill','none');c.setAttribute('stroke',d.color);c.setAttribute('stroke-width',14);
+      c.setAttribute('stroke-dasharray',dash+' '+(circ-dash));
+      c.setAttribute('stroke-dashoffset',-(off*circ));
+      c.setAttribute('transform','rotate(-90 55 55)');
+      svg.appendChild(c); off+=pct;
+    });
+    const t=document.createElementNS('http://www.w3.org/2000/svg','text');
+    t.setAttribute('x',55);t.setAttribute('y',51);t.setAttribute('text-anchor','middle');t.setAttribute('fill','#DDE8F0');t.setAttribute('font-size','20');t.setAttribute('font-weight','700');t.setAttribute('font-family','JetBrains Mono,monospace');t.textContent=total;
+    const t2=document.createElementNS('http://www.w3.org/2000/svg','text');
+    t2.setAttribute('x',55);t2.setAttribute('y',65);t2.setAttribute('text-anchor','middle');t2.setAttribute('fill','#5E7D96');t2.setAttribute('font-size','9');t2.setAttribute('font-family','Inter,sans-serif');t2.textContent='total';
+    svg.appendChild(t);svg.appendChild(t2);
+  }
+  donutData.forEach(d=>{
+    const pct=total?Math.round(d.val/total*100):0;
+    leg.innerHTML+='<div class="leg-item"><div class="leg-dot" style="background:'+d.color+'"></div><span class="leg-label">'+d.label+'</span><span class="leg-val" style="color:'+d.color+'">'+d.val+' <span style="font-size:10px;color:#5E7D96;font-weight:400">('+pct+'%)</span></span></div>';
+  });
+
+  // Barras (últimas 10)
+  const wrap=document.getElementById('d-bars');
+  wrap.innerHTML='';
+  const last10=h.slice(0,10).reverse();
+  if(!last10.length){wrap.innerHTML='<div style="color:var(--muted);font-size:12px;margin:auto">Sem dados</div>';return;}
+  const maxOcu=Math.max(...last10.map(r=>parseFloat(r.ocu||0)),1);
+  last10.forEach(r=>{
+    const ocu=parseFloat(r.ocu||0);
+    const hPx=Math.max((ocu/maxOcu)*110,2);
+    const short=(r.produto||'').split(' ').slice(0,2).join(' ');
+    const col=document.createElement('div'); col.className='bar-col';
+    col.innerHTML='<div class="bar-pct">'+ocu+'%</div><div class="bar-rect '+r.statusKey+'" style="height:'+hPx+'px"></div><div class="bar-lbl" title="'+r.produto+'">'+short+'</div>';
+    wrap.appendChild(col);
+  });
+
+  // Ranking produtos
+  const prodMap={};
+  h.forEach(r=>{if(!prodMap[r.codigo])prodMap[r.codigo]={desc:r.produto,n:0};prodMap[r.codigo].n++;});
+  const topProd=Object.entries(prodMap).sort((a,b)=>b[1].n-a[1].n).slice(0,6);
+  const rankProd=document.getElementById('d-rank-prod');
+  if(!topProd.length){rankProd.innerHTML='<div class="dash-empty"><div class="e-icon">&#128202;</div><p>Sem dados ainda</p></div>';}
+  else{
+    const maxN=topProd[0][1].n;
+    rankProd.innerHTML=topProd.map(([cod,v],i)=>`<div class="rank-item"><span class="rank-n">${i+1}</span><span class="rank-name" title="[${cod}] ${v.desc}">[${cod}] ${v.desc}</span><div class="rank-bar-bg"><div class="rank-bar-fill" style="width:${Math.round(v.n/maxN*100)}%"></div></div><span class="rank-val">${v.n}</span></div>`).join('');
+  }
+
+  // Alertas (últimas cargas incompletas ou com excesso)
+  const alertas=h.filter(r=>r.statusKey!=='ok').slice(0,5);
+  const alertEl=document.getElementById('d-alerts');
+  if(!alertas.length){alertEl.innerHTML='<div class="dash-empty"><div class="e-icon">&#9989;</div><p>Nenhum problema encontrado!</p></div>';}
+  else{
+    alertEl.innerHTML=alertas.map(r=>`<div class="alert-row ${r.statusKey}"><div class="alert-row-info"><div class="alert-row-desc">[${r.codigo}] ${r.produto}</div><div class="alert-row-meta">${r.data} · ${r.container}</div></div><span class="alert-row-badge">${r.ocu}%</span></div>`).join('');
+  }
+}
+
+// ── HISTÓRICO ──
+function renderHistorico(){
+  const h=getHistorico();
+  const q=(document.getElementById('hist-search')?.value||'').toLowerCase();
+  const f=q?h.filter(r=>(r.produto||'').toLowerCase().includes(q)||(r.codigo||'').toLowerCase().includes(q)||(r.container||'').toLowerCase().includes(q)):h;
+  document.getElementById('hist-count').textContent=h.length?'('+f.length+(q&&f.length!==h.length?' de '+h.length:'')+' registro'+(h.length!==1?'s':'')+')':'';
+  const el=document.getElementById('hist-list');
+  if(!f.length){el.innerHTML='<div class="empty-state"><div class="e-icon">'+(q?'&#128269;':'&#128205;')+'</div><p>'+(q?'Nenhum registro encontrado.':'Nenhuma conferência registrada ainda.')+'</p></div>';return;}
+  el.innerHTML='';
+  const ul=document.createElement('div'); ul.className='history-list';
+  f.forEach(r=>{
+    const ri=h.indexOf(r);
+    const div=document.createElement('div'); div.className='history-item';
+    div.innerHTML='<div class="h-dot '+r.statusKey+'"></div>'
+      +'<div class="h-info"><div class="h-desc">['+r.codigo+'] '+r.produto+'</div>'
+      +'<div class="h-meta">'+r.data+' · '+r.container+' · '+r.usuario+'</div></div>'
+      +'<span class="h-badge '+r.statusKey+'">'+r.ocu+'%</span>'
+      +'<div class="h-actions">'
+      +'<div class="icon-btn" title="Ver relatório" onclick="abrirPDFModal(getHistorico()['+ri+'])">&#128196;</div>'
+      +'<div class="icon-btn" title="Excluir" onclick="excluirHist('+ri+')">&#128465;</div>'
+      +'</div>';
+    ul.appendChild(div);
+  });
+  el.appendChild(ul);
+  atualizarBadgeHist();
+}
+
+function excluirHist(i){ const h=getHistorico();h.splice(i,1);setHistorico(h);renderHistorico();toast('Registro removido.'); }
+function limparHistorico(){ if(!confirm('Apagar todo o histórico?'))return;setHistorico([]);renderHistorico();toast('Histórico limpo.'); }
+
+// ── PRODUTOS ──
+function renderProdutos(){
+  const prods=getProdutos();
+  const q=(document.getElementById('prod-search')?.value||'').toLowerCase();
+  const el=document.getElementById('prod-list'); el.innerHTML='';
+  const entries=Object.entries(prods).sort((a,b)=>a[1].descricao.localeCompare(b[1].descricao))
+    .filter(([cod,p])=>!q||cod.toLowerCase().includes(q)||p.descricao.toLowerCase().includes(q)||p.fornecedor.toLowerCase().includes(q));
+  if(!entries.length){el.innerHTML='<div class="empty-state"><div class="e-icon">&#128269;</div><p>Nenhum produto encontrado.</p></div>';return;}
+  entries.forEach(([cod,p])=>{
+    const div=document.createElement('div'); div.className='prod-row';
+    div.innerHTML='<span class="prod-cod">'+cod+'</span>'
+      +'<div style="flex:1"><div class="prod-name">'+p.descricao+'</div>'
+      +'<div class="prod-forn">'+p.fornecedor+' &nbsp;|&nbsp; '+p.qtd_por_caixa+' un/cx &nbsp;|&nbsp; '+p.peso_caixa+' kg/cx &nbsp;|&nbsp; '+p.comprimento+'×'+p.largura+'×'+p.altura+' m</div></div>'
+      +'<div class="h-actions">'
+      +'<div class="icon-btn" title="Editar" onclick="editarProduto(\''+cod+'\')">&#9999;</div>'
+      +'<div class="icon-btn" title="Excluir" onclick="excluirProduto(\''+cod+'\')">&#128465;</div>'
+      +'</div>';
+    el.appendChild(div);
+  });
+}
+
+function abrirModalProduto(cod=null){
+  editCodigo=cod;
+  document.getElementById('modal-titulo').textContent=cod?'Editar Produto':'Novo Produto';
+  if(cod){
+    const p=getProdutos()[cod];
+    document.getElementById('m-cod').value=cod; document.getElementById('m-cod').disabled=true;
+    document.getElementById('m-forn').value=p.fornecedor; document.getElementById('m-desc').value=p.descricao;
+    document.getElementById('m-comp').value=p.comprimento; document.getElementById('m-larg').value=p.largura;
+    document.getElementById('m-alt').value=p.altura; document.getElementById('m-peso').value=p.peso_caixa;
+    document.getElementById('m-qtd').value=p.qtd_por_caixa;
+  } else {
+    ['cod','forn','desc','comp','larg','alt','peso','qtd'].forEach(f=>document.getElementById('m-'+f).value='');
+    document.getElementById('m-cod').disabled=false;
+  }
+  document.getElementById('modal-produto').classList.add('show');
+}
+function editarProduto(cod){ abrirModalProduto(cod); }
+function fecharModal(){ document.getElementById('modal-produto').classList.remove('show'); }
+
+function salvarProduto(){
+  const cod=(document.getElementById('m-cod').value||'').trim().toUpperCase();
+  const forn=(document.getElementById('m-forn').value||'').trim().toUpperCase();
+  const desc=(document.getElementById('m-desc').value||'').trim().toUpperCase();
+  const comp=parseFloat(document.getElementById('m-comp').value);
+  const larg=parseFloat(document.getElementById('m-larg').value);
+  const alt=parseFloat(document.getElementById('m-alt').value);
+  const peso=parseFloat(document.getElementById('m-peso').value);
+  const qtd=parseInt(document.getElementById('m-qtd').value);
+  if(!cod||!forn||!desc||isNaN(comp)||isNaN(larg)||isNaN(alt)||isNaN(peso)||isNaN(qtd)){toast('Preencha todos os campos corretamente.','err');return;}
+  const prods=getProdutos();
+  prods[cod]={descricao:desc,fornecedor:forn,comprimento:comp,largura:larg,altura:alt,peso_caixa:peso,qtd_por_caixa:qtd};
+  setProdutos(prods); fecharModal(); renderProdutos(); initConferencia();
+  toast(editCodigo?'Produto atualizado.':'Produto adicionado.');
+}
+function excluirProduto(cod){
+  if(!confirm('Remover produto ['+cod+']?'))return;
+  const prods=getProdutos(); delete prods[cod]; setProdutos(prods);
+  renderProdutos(); initConferencia(); toast('Produto removido.');
+}
+
+// ── CONFIGURAÇÕES ──
+function alterarSenha(){
+  const old=document.getElementById('cfg-old').value;
+  const nw=document.getElementById('cfg-new').value;
+  const cf=document.getElementById('cfg-conf').value;
+  const users=getUsers();
+  if(users[currentUser].pass!==old){toast('Senha atual incorreta.','err');return;}
+  if(nw.length<4){toast('A nova senha deve ter pelo menos 4 caracteres.','err');return;}
+  if(nw!==cf){toast('As senhas não coincidem.','err');return;}
+  users[currentUser].pass=nw; setUsers(users);
+  ['cfg-old','cfg-new','cfg-conf'].forEach(id=>document.getElementById(id).value='');
+  toast('Senha alterada com sucesso!');
+}
+function salvarEmpresa(){
+  const v=document.getElementById('cfg-empresa').value.trim();
+  if(!v){toast('Informe o nome da empresa.','err');return;}
+  setEmpresa(v); toast('Nome da empresa salvo!');
+}
+
+// ── INIT ──
+initStorage().then(()=>{
+  atualizarBadgeHist();
+});
+</script>
+</body>
+</html>
