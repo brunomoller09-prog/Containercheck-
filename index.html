@@ -1,314 +1,857 @@
-<!DOCTYPE html>
-ContainerCheck v3
+import { Link, useRouter } from "@tanstack/react-router";
+import { LayoutDashboard, Package, ClipboardCheck, History, Settings, LogOut, Menu } from "lucide-react";
+import { useState } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import { Button } from "@/components/ui/button";
+import { ThemeToggle } from "./theme-toggle";
+import { cn } from "@/lib/utils";
 
-☰
+const navItems = [
+  { to: "/", icon: LayoutDashboard, label: "Dashboard" },
+  { to: "/conferencia", icon: ClipboardCheck, label: "Conferência" },
+  { to: "/produtos", icon: Package, label: "Produtos" },
+  { to: "/historico", icon: History, label: "Histórico" },
+  { to: "/configuracoes", icon: Settings, label: "Configurações" },
+];
 
-    <div class="login-logo">
-      <div class="icon">&#128230;</div>
-      <h1>ContainerCheck</h1>
-      <p>Sistema de Conferência Logística v3</p>
-    </div>
-    <div class="field" style="margin-bottom:10px">
-      <label>Usuário</label>
-      <input type="text" id="inp-user" placeholder="Usuário" onkeydown="if(event.key==='Enter')login()">
-    </div>
-    <div class="field" style="margin-bottom:18px">
-      <label>Senha</label>
-      <input type="password" id="inp-pass" placeholder="Senha" onkeydown="if(event.key==='Enter')login()">
-    </div>
-    <div id="login-err" class="alert-inline err" style="display:none;margin-bottom:10px">Usuário ou senha incorretos.</div>
-    <button class="btn btn-primary" style="width:100%;justify-content:center" onclick="login()">Entrar</button>
-    <p class="login-hint">Padrão: <b>admin</b> / <b>admin123</b></p>
+export function AppShell({ children, userEmail }: { children: React.ReactNode; userEmail?: string }) {
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
 
-    <div class="sidebar-logo">
-      <div class="icon">&#128230;</div>
-      <span>ContainerCheck</span>
-    </div>
-    <nav>
-      <div class="nav-item" data-page="dashboard" onclick="goPage('dashboard')"><span class="nav-icon">&#128202;</span>Dashboard</div>
-      <div class="nav-item active" data-page="conferencia" onclick="goPage('conferencia')"><span class="nav-icon">&#128269;</span>Conferência</div>
-      <div class="nav-item" data-page="historico" onclick="goPage('historico')"><span class="nav-icon">&#128203;</span>Histórico<span class="nav-badge" id="badge-hist" style="display:none">0</span></div>
-      <div class="nav-item" data-page="produtos" onclick="goPage('produtos')"><span class="nav-icon">&#128230;</span>Produtos</div>
-      <div class="nav-item" data-page="config" onclick="goPage('config')"><span class="nav-icon">&#9881;</span>Configurações</div>
-    </nav>
-    <div class="sidebar-footer">
-      <div class="user-chip">
-        <div class="avatar" id="avatar-initial">A</div>
-        <div><div class="user-name" id="sidebar-username">Admin</div><div class="user-role">Operador</div></div>
-      </div>
-      <div class="logout-btn" onclick="logout()">&#8617; Sair</div>
-    </div>
+  async function handleLogout() {
+    await supabase.auth.signOut();
+    router.navigate({ to: "/auth", replace: true });
+  }
 
-    <!-- DASHBOARD -->
-    <div class="page active" id="page-dashboard">
-      <div class="page-header">
-        <h2>Dashboard</h2>
-        <p id="dash-subtitle">Visão geral de todas as conferências</p>
-      </div>
+  return (
+    <div className="flex min-h-screen bg-background text-foreground">
+      {/* Sidebar desktop */}
+      <aside className="hidden md:flex md:w-60 md:flex-col md:border-r md:bg-sidebar md:text-sidebar-foreground">
+        <SidebarContent onNavigate={() => setOpen(false)} />
+      </aside>
 
-      <!-- KPIs -->
-      <div class="dash-kpis">
-        <div class="kpi hl">
-          <div class="kpi-label">Total de conferências</div>
-          <div class="kpi-val" id="d-total">0</div>
-          <div class="kpi-sub">registros salvos</div>
+      {/* Mobile drawer */}
+      {open && (
+        <div className="fixed inset-0 z-50 md:hidden">
+          <div className="absolute inset-0 bg-black/60" onClick={() => setOpen(false)} />
+          <aside className="absolute inset-y-0 left-0 w-64 border-r bg-sidebar text-sidebar-foreground">
+            <SidebarContent onNavigate={() => setOpen(false)} />
+          </aside>
         </div>
-        <div class="kpi">
-          <div class="kpi-label">Taxa de cargas perfeitas</div>
-          <div class="kpi-val" id="d-taxa">—</div>
-          <div class="kpi-pill ok" id="d-taxa-pill">0 perfeitas</div>
-        </div>
-        <div class="kpi">
-          <div class="kpi-label">Ocupação média</div>
-          <div class="kpi-val" id="d-ocu">—</div>
-          <div class="kpi-sub">do container</div>
-        </div>
-        <div class="kpi">
-          <div class="kpi-label">Produtos distintos</div>
-          <div class="kpi-val" id="d-prods">0</div>
-          <div class="kpi-sub">já conferenciados</div>
-        </div>
-      </div>
+      )}
 
-      <!-- Donut + Barras -->
-      <div class="dash-2col">
-        <div class="card">
-          <div class="card-title">Resultado geral</div>
-          <div class="donut-wrap">
-            <svg id="d-donut" width="110" height="110" viewBox="0 0 110 110" style="flex-shrink:0"></svg>
-            <div class="donut-legend" id="d-legend"></div>
+      <div className="flex flex-1 flex-col min-w-0">
+        <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b bg-background/95 px-4 backdrop-blur">
+          <div className="flex items-center gap-2">
+            <Button variant="ghost" size="icon" className="md:hidden" onClick={() => setOpen(true)}>
+              <Menu className="h-5 w-5" />
+            </Button>
+            <span className="font-semibold tracking-tight">ContainerCheck</span>
           </div>
-        </div>
-        <div class="card">
-          <div class="card-title">Ocupação — últimas 10 conferências</div>
-          <div class="bars-wrap" id="d-bars"></div>
-        </div>
-      </div>
-
-      <!-- Rankings + Alertas -->
-      <div class="dash-2col">
-        <div class="card">
-          <div class="card-title">Produtos mais conferenciados</div>
-          <div class="rank-list" id="d-rank-prod"></div>
-        </div>
-        <div class="card">
-          <div class="card-title">&#9888; Cargas com problema</div>
-          <div class="alerts-list" id="d-alerts"></div>
-        </div>
+          <div className="flex items-center gap-2">
+            <span className="hidden text-xs text-muted-foreground sm:inline">{userEmail}</span>
+            <ThemeToggle />
+            <Button variant="ghost" size="icon" onClick={handleLogout} title="Sair">
+              <LogOut className="h-4 w-4" />
+            </Button>
+          </div>
+        </header>
+        <main className="flex-1 p-4 md:p-6">{children}</main>
       </div>
     </div>
+  );
+}
 
-    <!-- CONFERÊNCIA -->
-    <div class="page active" id="page-conferencia">
-      <div class="page-header">
-        <h2>Nova Conferência</h2>
-        <p>Suporte a múltiplos SKUs por container</p>
+function SidebarContent({ onNavigate }: { onNavigate: () => void }) {
+  return (
+    <div className="flex h-full flex-col">
+      <div className="flex h-14 items-center gap-2.5 border-b px-4">
+        <div className="grid h-9 w-9 place-items-center rounded-md border border-primary/40 bg-primary/10 text-primary font-bold text-sm">CC</div>
+        <div className="leading-tight">
+          <div className="text-sm font-bold tracking-tight">ContainerCheck</div>
+          <div className="text-[10px] uppercase tracking-wider text-muted-foreground">Conferência</div>
+        </div>
       </div>
+      <nav className="flex-1 space-y-0.5 p-2">
+        {navItems.map((item) => (
+          <NavLink key={item.to} to={item.to} onClick={onNavigate}>
+            <item.icon className="h-4 w-4" />
+            {item.label}
+          </NavLink>
+        ))}
+      </nav>
+      <div className="border-t p-3 text-[10px] uppercase tracking-wider text-muted-foreground">v2 · Lovable Cloud</div>
+    </div>
+  );
+}
 
-      <!-- Step 1: Container -->
-      <div class="card">
-        <div class="card-title">1 — Selecionar container</div>
-        <div class="form-grid">
-          <div class="field">
-            <label>Tipo de container</label>
-            <div class="select-wrap">
-              <select id="sel-container" onchange="onContainerChange()">
-                <option value="40HC">40HC — High Cube (76,3 m³ / 26.000 kg)</option>
-                <option value="40ST">40ST — Standard 40' (67,3 m³ / 26.000 kg)</option>
-                <option value="40RHN">40RHN — Reefer 40' (59,3 m³ / 24.000 kg)</option>
-                <option value="20ST">20ST — Standard 20' (33,1 m³ / 21.800 kg)</option>
-              </select>
+
+function NavLink({ to, children, onClick }: { to: string; children: React.ReactNode; onClick: () => void }) {
+  return (
+    <Link
+      to={to}
+      onClick={onClick}
+      activeOptions={{ exact: to === "/" }}
+      className={cn(
+        "flex items-center gap-2.5 rounded-md px-3 py-2 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground",
+      )}
+      activeProps={{ className: "bg-primary/10 text-primary border border-primary/20" }}
+    >
+      {children}
+    </Link>
+  );
+}
+
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+
+export const createConference = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z.object({ container_id: z.string().uuid(), reference: z.string().max(120).optional() }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { data: row, error } = await context.supabase
+      .from("conferences")
+      .insert({ user_id: context.userId, container_id: data.container_id, reference: data.reference ?? null })
+      .select()
+      .single();
+    if (error) throw new Error(error.message);
+    return row;
+  });
+
+export const addConferenceItem = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        conference_id: z.string().uuid(),
+        product_id: z.string().uuid(),
+        qty_boxes: z.number().int().positive().max(1000000),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { data: product, error: pErr } = await context.supabase
+      .from("products")
+      .select("*")
+      .eq("id", data.product_id)
+      .single();
+    if (pErr || !product) throw new Error("Produto não encontrado");
+    const { data: row, error } = await context.supabase
+      .from("conference_items")
+      .insert({
+        conference_id: data.conference_id,
+        product_id: data.product_id,
+        product_version: product.current_version,
+        product_snapshot: product,
+        qty_boxes: data.qty_boxes,
+      })
+      .select()
+      .single();
+    if (error) throw new Error(error.message);
+    return row;
+  });
+
+export const removeConferenceItem = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { error } = await context.supabase.from("conference_items").delete().eq("id", data.id);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+export const finishConference = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z.object({ id: z.string().uuid(), status: z.enum(["concluida", "cancelada"]) }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { error } = await context.supabase
+      .from("conferences")
+      .update({ status: data.status, finished_at: new Date().toISOString() })
+      .eq("id", data.id);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+export const deleteConference = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    await context.supabase.from("conference_items").delete().eq("conference_id", data.id);
+    const { error } = await context.supabase.from("conferences").delete().eq("id", data.id);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { useEffect, useMemo, useState } from "react";
+import { toast } from "sonner";
+import { Plus, Trash2, CheckCircle2, XCircle, Keyboard } from "lucide-react";
+import { useHotkeys } from "@/hooks/use-hotkeys";
+import { AppShell } from "@/components/app-shell";
+import { supabase } from "@/integrations/supabase/client";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Progress } from "@/components/ui/progress";
+import { Route as AuthRoute } from "./route";
+import { createConference, addConferenceItem, removeConferenceItem, finishConference } from "@/lib/conferences.functions";
+import { totalsFor, fitStatus, formatNumber, cbm } from "@/lib/calc";
+import { playPerfectChime } from "@/lib/sound";
+import { downloadCSV, downloadPDF, downloadXLSX } from "@/lib/exports";
+
+export const Route = createFileRoute("/_authenticated/conferencia")({
+  head: () => ({ meta: [{ title: "Conferência — ContainerCheck" }] }),
+  component: ConferenciaPage,
+});
+
+function ConferenciaPage() {
+  const ctx = AuthRoute.useRouteContext();
+  const qc = useQueryClient();
+  const create = useServerFn(createConference);
+  const addItem = useServerFn(addConferenceItem);
+  const removeItem = useServerFn(removeConferenceItem);
+  const finish = useServerFn(finishConference);
+
+  const containers = useQuery({
+    queryKey: ["containers"],
+    queryFn: async () => (await supabase.from("containers").select("*").order("code")).data ?? [],
+  });
+  const products = useQuery({
+    queryKey: ["products"],
+    queryFn: async () => (await supabase.from("products").select("*").order("name")).data ?? [],
+  });
+  const active = useQuery({
+    queryKey: ["active-conference"],
+    queryFn: async () => {
+      const { data } = await supabase.from("conferences").select("*, conference_items(*)").eq("status", "em_andamento").order("started_at", { ascending: false }).limit(1).maybeSingle();
+      return data;
+    },
+  });
+
+  const [containerId, setContainerId] = useState("");
+  const [productId, setProductId] = useState("");
+  const [qty, setQty] = useState("");
+
+  const conf = active.data;
+  const container = useMemo(() => containers.data?.find((c: any) => c.id === conf?.container_id), [containers.data, conf]);
+
+  const calcItems = (conf?.conference_items ?? []).map((it: any) => ({
+    box: {
+      length_cm: it.product_snapshot.box_length_cm,
+      width_cm: it.product_snapshot.box_width_cm,
+      height_cm: it.product_snapshot.box_height_cm,
+      weight_kg: it.product_snapshot.box_weight_kg,
+    },
+    qty_boxes: it.qty_boxes,
+  }));
+  const totals = container ? totalsFor(calcItems, container) : null;
+  const status = totals ? fitStatus(totals, 2) : null;
+
+  useEffect(() => {
+    if (status === "perfect") playPerfectChime();
+  }, [status]);
+
+  useHotkeys([
+    { combo: "Enter", allowInInput: true, handler: () => { if (conf && productId && qty) handleAddItem(); else if (!conf && containerId) handleStart(); } },
+    { combo: "Mod+Enter", allowInInput: true, handler: () => conf && handleFinish("concluida") },
+    { combo: "Escape", handler: () => { setProductId(""); setQty(""); } },
+  ]);
+
+  async function handleStart() {
+    if (!containerId) return toast.error("Selecione um container");
+    try {
+      await create({ data: { container_id: containerId } });
+      toast.success("Conferência iniciada");
+      qc.invalidateQueries({ queryKey: ["active-conference"] });
+    } catch (e: any) { toast.error(e.message); }
+  }
+
+  async function handleAddItem() {
+    if (!conf || !productId || !qty) return;
+    try {
+      await addItem({ data: { conference_id: conf.id, product_id: productId, qty_boxes: parseInt(qty, 10) } });
+      setProductId(""); setQty("");
+      qc.invalidateQueries({ queryKey: ["active-conference"] });
+    } catch (e: any) { toast.error(e.message); }
+  }
+
+  async function handleRemove(id: string) {
+    await removeItem({ data: { id } });
+    qc.invalidateQueries({ queryKey: ["active-conference"] });
+  }
+
+  async function handleFinish(s: "concluida" | "cancelada") {
+    if (!conf) return;
+    await finish({ data: { id: conf.id, status: s } });
+    toast.success(s === "concluida" ? "Conferência concluída" : "Cancelada");
+    qc.invalidateQueries({ queryKey: ["active-conference"] });
+  }
+
+  function buildExportRows() {
+    return (conf?.conference_items ?? []).map((it: any) => ({
+      Produto: it.product_snapshot.name,
+      SKU: it.product_snapshot.sku ?? "",
+      "C(cm)": it.product_snapshot.box_length_cm,
+      "L(cm)": it.product_snapshot.box_width_cm,
+      "A(cm)": it.product_snapshot.box_height_cm,
+      "Peso(kg)": it.product_snapshot.box_weight_kg,
+      "Un/cx": it.product_snapshot.units_per_box,
+      Caixas: it.qty_boxes,
+      "CBM total": (cbm({ length_cm: it.product_snapshot.box_length_cm, width_cm: it.product_snapshot.box_width_cm, height_cm: it.product_snapshot.box_height_cm }) * it.qty_boxes).toFixed(3),
+      "Peso total (kg)": (it.product_snapshot.box_weight_kg * it.qty_boxes).toFixed(2),
+    }));
+  }
+
+  return (
+    <AppShell userEmail={ctx.user.email}>
+      <h1 className="mb-4 text-2xl font-bold tracking-tight">Conferência</h1>
+
+      {!conf ? (
+        <Card>
+          <CardHeader><CardTitle>Iniciar nova conferência</CardTitle></CardHeader>
+          <CardContent className="space-y-3">
+            <div className="space-y-1">
+              <Label>Container</Label>
+              <Select value={containerId} onValueChange={setContainerId}>
+                <SelectTrigger><SelectValue placeholder="Escolha o container" /></SelectTrigger>
+                <SelectContent>
+                  {containers.data?.map((c: any) => (
+                    <SelectItem key={c.id} value={c.id}>{c.code} — {c.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
-          </div>
-          <div class="field">
-            <label>Nº do container (opcional)</label>
-            <input type="text" id="inp-container-num" placeholder="Ex: MSCU1234567" style="text-transform:uppercase">
-          </div>
+            <Button onClick={handleStart}>Iniciar conferência</Button>
+          </CardContent>
+        </Card>
+      ) : (
+        <div className="space-y-4">
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between">
+              <div>
+                <CardTitle>{container?.code} — {container?.name}</CardTitle>
+                <p className="text-xs text-muted-foreground">Iniciada {new Date(conf.started_at).toLocaleString("pt-BR")}</p>
+              </div>
+              <div className="flex gap-2">
+                <Button size="sm" variant="outline" onClick={() => downloadCSV(`conferencia-${conf.id.slice(0,8)}.csv`, buildExportRows())}>CSV</Button>
+                <Button size="sm" variant="outline" onClick={() => downloadXLSX(`conferencia-${conf.id.slice(0,8)}.xlsx`, buildExportRows())}>Excel</Button>
+                <Button size="sm" variant="outline" onClick={() => downloadPDF(`conferencia-${conf.id.slice(0,8)}.pdf`, `Conferência ${container?.code}`, "", buildExportRows())}>PDF</Button>
+              </div>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {totals && (
+                <div className="grid gap-3 sm:grid-cols-3">
+                  <Stat label="CBM usado" value={`${formatNumber(totals.totalCbm, 3)} / ${formatNumber((container?.cbm ?? 0), 3)} m³`} pct={totals.cbmUsagePct} />
+                  <Stat label="Peso usado" value={`${formatNumber(totals.totalWeightKg)} / ${formatNumber(container?.max_payload_kg ?? 0)} kg`} pct={totals.weightUsagePct} />
+                  <div className={`grid place-items-center rounded-lg border p-4 text-center ${status === "perfect" ? "border-success bg-success/10" : status === "overloaded" ? "border-destructive bg-destructive/10" : "border-border"}`}>
+                    <p className="text-xs uppercase text-muted-foreground">Status</p>
+                    <p className="mt-1 text-lg font-bold capitalize">
+                      {status === "perfect" ? "Perfeito ✓" : status === "overloaded" ? "Sobrecarga !" : "Em carga"}
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              <div className="grid gap-2 sm:grid-cols-[1fr_120px_auto]">
+                <Select value={productId} onValueChange={setProductId}>
+                  <SelectTrigger><SelectValue placeholder="Selecionar produto" /></SelectTrigger>
+                  <SelectContent>
+                    {products.data?.map((p: any) => (<SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>))}
+                  </SelectContent>
+                </Select>
+                <Input type="number" placeholder="Caixas" value={qty} onChange={(e) => setQty(e.target.value)} />
+                <Button onClick={handleAddItem}><Plus className="h-4 w-4" /> Adicionar</Button>
+              </div>
+
+              <div className="divide-y rounded-md border">
+                {(conf.conference_items ?? []).length === 0 ? (
+                  <p className="p-6 text-center text-sm text-muted-foreground">Nenhum item ainda.</p>
+                ) : conf.conference_items.map((it: any) => (
+                  <div key={it.id} className="flex items-center justify-between gap-2 p-3 text-sm">
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate font-medium">{it.product_snapshot.name}</p>
+                      <p className="text-xs text-muted-foreground">{it.qty_boxes} caixas · {formatNumber(cbm({ length_cm: it.product_snapshot.box_length_cm, width_cm: it.product_snapshot.box_width_cm, height_cm: it.product_snapshot.box_height_cm }) * it.qty_boxes, 3)} m³</p>
+                    </div>
+                    <Button size="icon" variant="ghost" onClick={() => handleRemove(it.id)}><Trash2 className="h-4 w-4" /></Button>
+                  </div>
+                ))}
+              </div>
+
+              <div className="flex gap-2">
+                <Button variant="default" onClick={() => handleFinish("concluida")}><CheckCircle2 className="h-4 w-4" /> Concluir</Button>
+                <Button variant="ghost" onClick={() => handleFinish("cancelada")}><XCircle className="h-4 w-4" /> Cancelar</Button>
+              </div>
+            </CardContent>
+          </Card>
+          <p className="flex items-center justify-center gap-2 text-center text-xs text-muted-foreground">
+            <Keyboard className="h-3 w-3" /> Enter: adicionar · ⌘/Ctrl+Enter: concluir · Esc: limpar ·{" "}
+            <Link to="/historico" className="underline">Histórico</Link>
+          </p>
         </div>
-        <div id="container-info" style="margin-top:10px;font-size:11px;color:var(--muted)"></div>
+      )}
+    </AppShell>
+  );
+}
+
+function Stat({ label, value, pct }: { label: string; value: string; pct: number }) {
+  return (
+    <div className="rounded-lg border p-4">
+      <p className="text-xs uppercase text-muted-foreground">{label}</p>
+      <p className="mt-1 font-semibold">{value}</p>
+      <Progress value={Math.min(100, pct)} className="mt-2 h-2" />
+      <p className="mt-1 text-xs text-muted-foreground">{pct.toFixed(1)}%</p>
+    </div>
+  );
+}
+
+import { createFileRoute } from "@tanstack/react-router";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { useState } from "react";
+import { toast } from "sonner";
+import { Trash2 } from "lucide-react";
+import { AppShell } from "@/components/app-shell";
+import { supabase } from "@/integrations/supabase/client";
+import { Card, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Route as AuthRoute } from "./route";
+import { deleteConference } from "@/lib/conferences.functions";
+
+export const Route = createFileRoute("/_authenticated/historico")({
+  head: () => ({ meta: [{ title: "Histórico — ContainerCheck" }] }),
+  component: Historico,
+});
+
+function Historico() {
+  const ctx = AuthRoute.useRouteContext();
+  const qc = useQueryClient();
+  const [toDelete, setToDelete] = useState<string | null>(null);
+  const q = useQuery({
+    queryKey: ["history"],
+    queryFn: async () =>
+      (await supabase
+        .from("conferences")
+        .select("*, containers(code, name), conference_items(id)")
+        .order("started_at", { ascending: false })).data ?? [],
+  });
+
+  const del = useMutation({
+    mutationFn: useServerFn(deleteConference),
+    onSuccess: () => {
+      toast.success("Conferência removida");
+      qc.invalidateQueries({ queryKey: ["history"] });
+      qc.invalidateQueries({ queryKey: ["dashboard-stats"] });
+    },
+    onError: (e: any) => toast.error(e.message),
+  });
+
+  return (
+    <AppShell userEmail={ctx.user.email}>
+      <h1 className="mb-4 text-2xl font-bold tracking-tight">Histórico</h1>
+      <div className="space-y-2">
+        {q.data?.length === 0 ? (
+          <Card>
+            <CardContent className="py-12 text-center text-muted-foreground">
+              Sem conferências ainda.
+            </CardContent>
+          </Card>
+        ) : (
+          q.data?.map((c: any) => (
+            <Card key={c.id}>
+              <CardContent className="flex items-center justify-between gap-3 p-4">
+                <div className="min-w-0 flex-1">
+                  <p className="font-medium">{c.containers?.code} — {c.containers?.name}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {new Date(c.started_at).toLocaleString("pt-BR")} ·{" "}
+                    {c.conference_items?.length ?? 0} itens
+                  </p>
+                </div>
+                <span
+                  className={`rounded-full px-2 py-0.5 text-xs ${
+                    c.status === "concluida"
+                      ? "bg-success/20 text-success"
+                      : c.status === "cancelada"
+                        ? "bg-destructive/20 text-destructive"
+                        : "bg-warning/20 text-warning-foreground"
+                  }`}
+                >
+                  {c.status}
+                </span>
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  onClick={() => setToDelete(c.id)}
+                  title="Excluir conferência"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </Button>
+              </CardContent>
+            </Card>
+          ))
+        )}
       </div>
 
-      <!-- Step 2: SKUs -->
-      <div class="card section-gap">
-        <div class="card-title">2 — Produtos no container</div>
+      <AlertDialog open={!!toDelete} onOpenChange={(v) => !v && setToDelete(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Excluir conferência?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Esta ação não pode ser desfeita. Todos os itens da conferência também serão removidos.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                if (toDelete) del.mutate({ data: { id: toDelete } });
+                setToDelete(null);
+              }}
+            >
+              Excluir
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </AppShell>
+  );
+}
 
-        <!-- Add SKU row -->
-        <div class="add-sku-row">
-          <div class="field" style="flex:2;min-width:160px">
-            <label>Produto</label>
-            <div class="select-wrap">
-              <select id="sel-produto-add" onchange="onAddProdutoChange()">
-                <option value="">— Selecione —</option>
-              </select>
-            </div>
-          </div>
-          <div class="field qtd">
-            <label>Qtd recebida (un)</label>
-            <input type="number" id="inp-qtd-add" placeholder="Ex: 480" min="1" onkeydown="if(event.key==='Enter')adicionarSKU()">
-          </div>
-          <div style="padding-bottom:1px">
-            <button class="btn btn-primary" onclick="adicionarSKU()">+ Adicionar</button>
-          </div>
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { AppShell } from "@/components/app-shell";
+import { supabase } from "@/integrations/supabase/client";
+import { Card, CardContent } from "@/components/ui/card";
+import { Route as AuthRoute } from "./route";
+import { totalsFor, fitStatus, formatNumber, type FitStatus } from "@/lib/calc";
+import { AlertTriangle } from "lucide-react";
+
+export const Route = createFileRoute("/_authenticated/")({
+  head: () => ({ meta: [{ title: "Dashboard — ContainerCheck" }] }),
+  component: Dashboard,
+});
+
+type Row = {
+  id: string;
+  started_at: string;
+  status: string;
+  containers: { code: string; name: string } | null;
+  conference_items: Array<{
+    qty_boxes: number;
+    product_snapshot: any;
+  }>;
+};
+
+function computeRow(r: Row) {
+  const container = (r as any).containers_full ?? null;
+  if (!container) return null;
+  const items = r.conference_items.map((it) => ({
+    box: {
+      length_cm: it.product_snapshot.box_length_cm,
+      width_cm: it.product_snapshot.box_width_cm,
+      height_cm: it.product_snapshot.box_height_cm,
+      weight_kg: it.product_snapshot.box_weight_kg,
+    },
+    qty_boxes: it.qty_boxes,
+  }));
+  const totals = totalsFor(items, container);
+  const status: FitStatus = fitStatus(totals, 2);
+  return { totals, status };
+}
+
+function Dashboard() {
+  const ctx = AuthRoute.useRouteContext();
+
+  const data = useQuery({
+    queryKey: ["dashboard-stats"],
+    queryFn: async () => {
+      const [confRes, prodRes, contRes] = await Promise.all([
+        supabase
+          .from("conferences")
+          .select("id, started_at, status, container_id, containers(code, name), conference_items(qty_boxes, product_snapshot)")
+          .order("started_at", { ascending: false }),
+        supabase.from("products").select("id", { count: "exact", head: true }),
+        supabase.from("containers").select("id, internal_length_cm, internal_width_cm, internal_height_cm, max_payload_kg, code, name"),
+      ]);
+      const containers = contRes.data ?? [];
+      const conferences = (confRes.data ?? []).map((c: any) => ({
+        ...c,
+        containers_full: containers.find((k) => k.id === c.container_id) ?? null,
+      })) as Row[];
+      return {
+        conferences,
+        productsCount: prodRes.count ?? 0,
+        containers,
+      };
+    },
+  });
+
+  const conferences = data.data?.conferences ?? [];
+  const total = conferences.length;
+
+  const computed = conferences.map((c) => ({ c, m: computeRow(c) }));
+  const withStatus = computed.filter((x) => x.m);
+  const perfectCount = withStatus.filter((x) => x.m!.status === "perfect").length;
+  const overloadedCount = withStatus.filter((x) => x.m!.status === "overloaded").length;
+  const perfectPct = withStatus.length ? (perfectCount / withStatus.length) * 100 : 0;
+  const avgOccupation = withStatus.length
+    ? withStatus.reduce((s, x) => s + Math.min(100, x.m!.totals.cbmUsagePct), 0) / withStatus.length
+    : 0;
+
+  const distinctProducts = new Set<string>();
+  conferences.forEach((c) =>
+    c.conference_items.forEach((it) => {
+      const k = it.product_snapshot?.sku || it.product_snapshot?.name;
+      if (k) distinctProducts.add(String(k));
+    }),
+  );
+
+  // Ranking — top produtos por nº de conferências
+  const prodFreq = new Map<string, number>();
+  conferences.forEach((c) => {
+    const seen = new Set<string>();
+    c.conference_items.forEach((it) => {
+      const name = it.product_snapshot?.name as string;
+      if (!name || seen.has(name)) return;
+      seen.add(name);
+      prodFreq.set(name, (prodFreq.get(name) ?? 0) + 1);
+    });
+  });
+  const topProducts = [...prodFreq.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5);
+
+  // Últimas 10 ocupações
+  const lastTen = withStatus.slice(0, 10).reverse();
+
+  // Alertas — cargas overloaded / cancelada
+  const alerts = computed
+    .filter((x) => x.m && (x.m.status === "overloaded" || x.c.status === "cancelada"))
+    .slice(0, 5);
+
+  return (
+    <AppShell userEmail={ctx.user.email}>
+      <div className="space-y-6">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight">Dashboard</h1>
+          <p className="text-sm text-muted-foreground">Visão geral de todas as conferências</p>
         </div>
-        <div id="add-prod-chip" class="prod-chip" style="display:none"></div>
 
-        <!-- SKU list -->
-        <div id="sku-list-wrap" style="display:none;margin-top:14px">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
-            <span style="font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.8px">SKUs adicionados</span>
-            <button class="btn btn-ghost btn-sm" onclick="limparSKUs()">Limpar tudo</button>
-          </div>
-          <table class="sku-table">
-            <thead><tr><th>Código</th><th>Produto</th><th>Qtd recebida</th><th>Caixas</th><th>Vol. (m³)</th><th>Peso (kg)</th><th></th></tr></thead>
-            <tbody id="sku-tbody"></tbody>
-          </table>
-          <div id="sku-totals" style="margin-top:10px;padding:10px 14px;background:var(--navy);border-radius:8px;border:1px solid var(--border);font-size:11px;display:flex;gap:20px;flex-wrap:wrap"></div>
+        {/* KPIs */}
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <Kpi highlight label="Total de conferências" value={String(total)} sub="registros salvos" />
+          <Kpi
+            label="Taxa de cargas perfeitas"
+            value={withStatus.length ? `${perfectPct.toFixed(0)}%` : "—"}
+            pill={{ tone: "ok", text: `${perfectCount} perfeitas` }}
+          />
+          <Kpi
+            label="Ocupação média"
+            value={withStatus.length ? `${avgOccupation.toFixed(0)}%` : "—"}
+            sub="do container"
+          />
+          <Kpi label="Produtos distintos" value={String(distinctProducts.size)} sub="já conferenciados" />
         </div>
 
-        <div class="btn-row">
-          <button class="btn btn-primary" onclick="calcular()">&#128202; Gerar relatório</button>
-          <button class="btn btn-ghost" onclick="limparConferencia()">Limpar</button>
+        {/* Donut + Barras */}
+        <div className="grid gap-4 lg:grid-cols-2">
+          <Card>
+            <CardContent className="p-5">
+              <h3 className="section-title mb-4">Resultado geral</h3>
+              <Donut perfect={perfectCount} over={overloadedCount} under={withStatus.length - perfectCount - overloadedCount} />
+            </CardContent>
+          </Card>
+          <Card>
+            <CardContent className="p-5">
+              <h3 className="section-title mb-4">Ocupação — últimas {lastTen.length} conferências</h3>
+              {lastTen.length === 0 ? (
+                <Empty>Sem dados ainda</Empty>
+              ) : (
+                <div className="flex h-40 items-end gap-2">
+                  {lastTen.map((x, i) => {
+                    const pct = Math.min(100, x.m!.totals.cbmUsagePct);
+                    const color =
+                      x.m!.status === "perfect"
+                        ? "bg-success"
+                        : x.m!.status === "overloaded"
+                          ? "bg-destructive"
+                          : "bg-primary";
+                    return (
+                      <div key={i} className="flex flex-1 flex-col items-center gap-1">
+                        <div className="relative flex w-full flex-1 items-end">
+                          <div className={`w-full rounded-t ${color}`} style={{ height: `${pct}%` }} />
+                        </div>
+                        <span className="font-mono text-[10px] text-muted-foreground">{pct.toFixed(0)}%</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Rankings + Alertas */}
+        <div className="grid gap-4 lg:grid-cols-2">
+          <Card>
+            <CardContent className="p-5">
+              <h3 className="section-title mb-4">Produtos mais conferenciados</h3>
+              {topProducts.length === 0 ? (
+                <Empty>Sem conferências ainda</Empty>
+              ) : (
+                <ul className="space-y-2">
+                  {topProducts.map(([name, n], i) => (
+                    <li key={name} className="flex items-center justify-between gap-3 text-sm">
+                      <span className="flex items-center gap-3 min-w-0">
+                        <span className="grid h-6 w-6 place-items-center rounded bg-primary/10 font-mono text-xs text-primary">
+                          {i + 1}
+                        </span>
+                        <span className="truncate">{name}</span>
+                      </span>
+                      <span className="font-mono text-xs text-muted-foreground">{n}×</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </CardContent>
+          </Card>
+          <Card>
+            <CardContent className="p-5">
+              <h3 className="section-title mb-4 flex items-center gap-2">
+                <AlertTriangle className="h-3.5 w-3.5 text-warning" /> Cargas com problema
+              </h3>
+              {alerts.length === 0 ? (
+                <Empty>Nenhum alerta — tudo certo ✓</Empty>
+              ) : (
+                <ul className="space-y-2">
+                  {alerts.map(({ c, m }) => (
+                    <li key={c.id} className="flex items-center justify-between gap-3 text-sm">
+                      <div className="min-w-0">
+                        <p className="truncate font-medium">{c.containers?.code} — {new Date(c.started_at).toLocaleDateString("pt-BR")}</p>
+                        <p className="text-xs text-muted-foreground">
+                          {m!.status === "overloaded"
+                            ? `Excesso ${formatNumber(m!.totals.cbmUsagePct, 0)}% CBM`
+                            : "Cancelada"}
+                        </p>
+                      </div>
+                      <Link to="/historico" className="text-xs text-primary hover:underline">
+                        Ver
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </CardContent>
+          </Card>
         </div>
       </div>
+    </AppShell>
+  );
+}
 
-      <!-- RESULTADO -->
-      <div id="resultado" style="display:none;margin-top:14px">
-        <div id="status-banner" class="status-banner">
-          <div class="s-icon" id="s-icon"></div>
-          <div><div class="s-title" id="s-title"></div><div class="s-sub" id="s-sub"></div></div>
-        </div>
+function Kpi({
+  label,
+  value,
+  sub,
+  pill,
+  highlight,
+}: {
+  label: string;
+  value: string;
+  sub?: string;
+  pill?: { tone: "ok" | "warn" | "err"; text: string };
+  highlight?: boolean;
+}) {
+  const toneClass =
+    pill?.tone === "ok"
+      ? "bg-success/15 text-success"
+      : pill?.tone === "warn"
+        ? "bg-warning/15 text-warning-foreground"
+        : "bg-destructive/15 text-destructive";
+  return (
+    <Card className={highlight ? "border-primary/40" : ""}>
+      <CardContent className="p-5">
+        <p className="field-label">{label}</p>
+        <p className={`mt-2 font-mono text-3xl font-bold leading-none ${highlight ? "text-primary" : "text-foreground"}`}>
+          {value}
+        </p>
+        {pill ? (
+          <span className={`mt-2 inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium ${toneClass}`}>
+            {pill.text}
+          </span>
+        ) : sub ? (
+          <p className="mt-1.5 text-[11px] text-muted-foreground">{sub}</p>
+        ) : null}
+      </CardContent>
+    </Card>
+  );
+}
 
-        <div class="metrics-grid">
-          <div class="metric hl"><div class="m-label">Cap. real</div><div class="m-val" id="m-cap"></div><div class="m-unit">m³ disponível</div><div id="m-limitante"></div></div>
-          <div class="metric"><div class="m-label">Volume usado</div><div class="m-val" id="m-vol-usado"></div><div class="m-unit">m³</div></div>
-          <div class="metric"><div class="m-label">Ocupação</div><div class="m-val" id="m-ocu"></div><div class="m-unit">do container</div></div>
-        </div>
+function Donut({ perfect, over, under }: { perfect: number; over: number; under: number }) {
+  const total = perfect + over + under;
+  if (total === 0) return <Empty>Sem conferências ainda</Empty>;
+  const R = 42;
+  const C = 2 * Math.PI * R;
+  const segs = [
+    { v: perfect, color: "var(--success)", label: "Perfeita" },
+    { v: under, color: "var(--primary)", label: "Em carga" },
+    { v: over, color: "var(--destructive)", label: "Excesso" },
+  ];
+  let offset = 0;
+  return (
+    <div className="flex items-center gap-5">
+      <svg width="120" height="120" viewBox="0 0 120 120" className="-rotate-90">
+        <circle cx="60" cy="60" r={R} fill="none" stroke="var(--muted)" strokeWidth="14" />
+        {segs.map((s, i) => {
+          const len = (s.v / total) * C;
+          const dash = `${len} ${C - len}`;
+          const el = (
+            <circle
+              key={i}
+              cx="60"
+              cy="60"
+              r={R}
+              fill="none"
+              stroke={s.color}
+              strokeWidth="14"
+              strokeDasharray={dash}
+              strokeDashoffset={-offset}
+            />
+          );
+          offset += len;
+          return el;
+        })}
+      </svg>
+      <ul className="space-y-1.5 text-sm">
+        {segs.map((s) => (
+          <li key={s.label} className="flex items-center gap-2">
+            <span className="h-2.5 w-2.5 rounded-sm" style={{ background: s.color }} />
+            <span className="text-muted-foreground">{s.label}</span>
+            <span className="font-mono text-xs">{s.v}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
 
-        <!-- Por SKU -->
-        <div id="sku-result-section" style="display:none">
-          <div class="card" style="margin-bottom:14px">
-            <div class="card-title">Resultado por produto</div>
-            <div id="sku-result-list" class="sku-result-list"></div>
-          </div>
-        </div>
+function Empty({ children }: { children: React.ReactNode }) {
+  return <p className="py-6 text-center text-sm text-muted-foreground">{children}</p>;
+}
 
-        <div class="card">
-          <div class="prog-wrap">
-            <div class="prog-head"><span>Ocupação por volume</span><span id="prog-label-vol"></span></div>
-            <div class="prog-bar"><div class="prog-fill" id="prog-fill-vol" style="width:0%"></div></div>
-          </div>
-          <div class="prog-wrap">
-            <div class="prog-head"><span>Ocupação por peso</span><span id="prog-label-pes"></span></div>
-            <div class="prog-bar"><div class="prog-fill" id="prog-fill-pes" style="width:0%"></div></div>
-          </div>
-          <hr>
-          <div class="card-title">Detalhamento técnico</div>
-          <table><thead><tr><th>Item</th><th style="text-align:right">Valor</th></tr></thead><tbody id="tbl-detalhe"></tbody></table>
-          <div id="alert-peso" class="alert-inline err" style="display:none;margin-top:10px">&#9888; Peso total ultrapassa o limite máximo do container!</div>
-          <div class="btn-row">
-            <button class="btn btn-primary" onclick="abrirPDFModal()">&#128196; Exportar relatório</button>
-            <button class="btn btn-ghost" onclick="exportarCSV()">&#128202; Exportar CSV</button>
-            <button class="btn btn-ghost" onclick="limparResultado()">&#8617; Nova conferência</button>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- HISTÓRICO -->
-    <div class="page" id="page-historico">
-      <div class="page-header">
-        <h2>Histórico</h2>
-        <p>Registros de todas as conferências realizadas</p>
-      </div>
-      <div class="card">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
-          <div class="card-title" style="margin-bottom:0">Registros <span id="hist-count" style="color:var(--muted);font-weight:400;text-transform:none;letter-spacing:0;font-size:11px"></span></div>
-          <div style="display:flex;gap:8px">
-            <button class="btn btn-ghost btn-sm" onclick="exportarHistoricoCSV()">&#128202; CSV</button>
-            <button class="btn btn-danger btn-sm" onclick="limparHistorico()">Limpar</button>
-          </div>
-        </div>
-        <div class="search-bar"><span class="search-icon">&#128269;</span><input type="text" id="hist-search" placeholder="Filtrar por produto, código ou container..." oninput="renderHistorico()"></div>
-        <div id="hist-list"></div>
-      </div>
-    </div>
-
-    <!-- PRODUTOS -->
-    <div class="page" id="page-produtos">
-      <div class="page-header">
-        <h2>Produtos</h2>
-        <p>Gerencie o catálogo de produtos</p>
-      </div>
-      <div class="card">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
-          <div class="card-title" style="margin-bottom:0">Catálogo</div>
-          <div style="display:flex;gap:8px">
-            <button class="btn btn-ghost btn-sm" onclick="importarCSVProdutos()">&#128202; Importar CSV</button>
-            <button class="btn btn-ghost btn-sm" onclick="exportarProdutosCSV()">&#8659; Exportar</button>
-            <button class="btn btn-primary btn-sm" onclick="abrirModalProduto()">+ Novo</button>
-          </div>
-        </div>
-        <div class="search-bar"><span class="search-icon">&#128269;</span><input type="text" id="prod-search" placeholder="Buscar código, descrição ou fornecedor..." oninput="renderProdutos()"></div>
-        <div id="prod-list" class="prod-list"></div>
-      </div>
-      <input type="file" id="csv-import-input" accept=".csv" style="display:none" onchange="handleCSVImport(event)">
-    </div>
-
-    <!-- CONFIGURAÇÕES -->
-    <div class="page" id="page-config">
-      <div class="page-header"><h2>Configurações</h2></div>
-      <div class="card">
-        <div class="card-title">Alterar senha</div>
-        <div class="form-grid">
-          <div class="field"><label>Senha atual</label><input type="password" id="cfg-old"></div>
-          <div class="field"><label>Nova senha</label><input type="password" id="cfg-new"></div>
-          <div class="field"><label>Confirmar</label><input type="password" id="cfg-conf"></div>
-        </div>
-        <div class="btn-row"><button class="btn btn-primary" onclick="alterarSenha()">Salvar senha</button></div>
-      </div>
-      <div class="card">
-        <div class="card-title">Empresa</div>
-        <div class="field"><label>Nome exibido nos relatórios</label><input type="text" id="cfg-empresa" placeholder="Minha Empresa Ltda."></div>
-        <div class="btn-row"><button class="btn btn-primary" onclick="salvarEmpresa()">Salvar</button></div>
-      </div>
-    </div>
-
-    <div class="modal-title" id="modal-titulo">&#128230; Novo Produto</div>
-    <div class="form-grid">
-      <div class="field"><label>Código *</label><input type="text" id="m-cod" placeholder="Ex: 4342" maxlength="12"></div>
-      <div class="field"><label>Fornecedor *</label><input type="text" id="m-forn" placeholder="Ex: TECHXIN"></div>
-      <div class="field full"><label>Descrição *</label><input type="text" id="m-desc" placeholder="Descrição completa do produto"></div>
-    </div>
-    <div style="margin:14px 0 8px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.9px;color:var(--cyan)">Dimensões da caixa</div>
-    <div class="form-grid-3">
-      <div class="field"><label>Comprimento (m) *</label><input type="number" id="m-comp" placeholder="0.55" step="0.001" oninput="calcVolPreview()"></div>
-      <div class="field"><label>Largura (m) *</label><input type="number" id="m-larg" placeholder="0.34" step="0.001" oninput="calcVolPreview()"></div>
-      <div class="field"><label>Altura (m) *</label><input type="number" id="m-alt" placeholder="0.25" step="0.001" oninput="calcVolPreview()"></div>
-    </div>
-    <div id="vol-preview" style="font-size:11px;color:var(--muted);margin-top:6px"></div>
-    <div style="margin:14px 0 8px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.9px;color:var(--cyan)">Peso e embalagem</div>
-    <div class="form-grid">
-      <div class="field"><label>Peso da caixa (kg) *</label><input type="number" id="m-peso" placeholder="19.13" step="0.01"></div>
-      <div class="field"><label>Unidades por caixa *</label><input type="number" id="m-qtd" placeholder="30" min="1"></div>
-    </div>
-    <div style="margin:14px 0 8px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.9px;color:var(--cyan)">Empilhamento <span style="color:var(--muted);font-size:9px;font-weight:400;text-transform:none">(opcional — deixe 0 se não souber)</span></div>
-    <div class="form-grid">
-      <div class="field"><label>Máx. caixas empilhadas</label><input type="number" id="m-emp" placeholder="0 = sem limite" min="0"></div>
-      <div class="field"><label>Altura máx. pilha (m)</label><input type="number" id="m-emp-alt" placeholder="0 = sem limite" min="0" step="0.01"></div>
-    </div>
-    <div id="modal-dup-hint" class="dup-hint" style="display:none"></div>
-    <div class="modal-footer">
-      <button class="btn btn-ghost" onclick="fecharModal()">Cancelar</button>
-      <button class="btn btn-ghost" onclick="duplicarProduto()" id="btn-duplicar" style="display:none">&#128260; Duplicar como novo</button>
-      <button class="btn btn-primary" onclick="salvarProduto()">Salvar</button>
-    </div>
-
-    <div class="pdf-header">
-      <h3>&#128196; Relatório de Conferência</h3>
-      <button class="btn btn-ghost btn-sm" onclick="fecharPDFModal()">&#10005; Fechar</button>
-    </div>
-    <div class="pdf-body"><div id="pdf-preview" class="pdf-preview"></div></div>
-    <div class="pdf-footer">
-      <button class="btn btn-ghost" onclick="fecharPDFModal()">Cancelar</button>
-      <button class="btn btn-primary" onclick="downloadRelatorio()">&#8659; Baixar HTML</button>
-    </div>
